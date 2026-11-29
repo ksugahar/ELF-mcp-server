@@ -97,6 +97,8 @@ def _check_dim(dim: str) -> None:
 
 def _plane_point(dim: str, p: Sequence[float], where: str) -> tuple[float, float, float]:
     x, y, z = (float(p[0]), float(p[1]), float(p[2]))
+    if not all(-float("inf") < c < float("inf") for c in (x, y, z)):
+        raise MegError(f"{where}: coordinates must be finite, got {(x, y, z)!r}")
     if dim == "K" and abs(z) > _COORD_TOL:
         raise MegError(f"{where}: 2D (K) deck needs z = 0, got z = {z!r}")
     if dim == "R" and abs(y) > _COORD_TOL:
@@ -239,9 +241,23 @@ def _norm(v):
 
 def _unit(v, what="vector"):
     n = _norm(v)
-    if n <= 0.0:
-        raise MegError(f"{what} has zero length")
+    if not 0.0 < n < float("inf"):          # also rejects NaN
+        raise MegError(f"{what} has zero or non-finite length")
     return tuple(x / n for x in v)
+
+
+def _vec3(value, what) -> tuple[float, float, float]:
+    """Exactly three finite numbers, else ``MegError``.  A NaN here would otherwise
+    pass the angle test (clamping turns a NaN cosine into 0 degrees)."""
+    try:
+        if isinstance(value, (str, bytes)):
+            raise TypeError
+        vec = tuple(float(x) for x in value)
+    except (TypeError, ValueError):
+        raise MegError(f"{what} must be three numbers, got {value!r}") from None
+    if len(vec) != 3 or not all(-float("inf") < x < float("inf") for x in vec):
+        raise MegError(f"{what} must be three finite numbers, got {value!r}")
+    return vec
 
 
 def _dot(a, b):
@@ -324,8 +340,8 @@ class _Circulate:
     (right-hand rule), e.g. the turns of a ring coil.  Direction per element."""
 
     def __init__(self, axis, center):
-        self.axis = _unit(tuple(float(x) for x in axis), "circulation axis")
-        self.center = tuple(float(x) for x in center)
+        self.axis = _unit(_vec3(axis, "circulation axis"), "circulation axis")
+        self.center = _vec3(center, "circulation center")
 
     def direction_at(self, point):
         r = _sub(point, self.center)
@@ -341,7 +357,7 @@ def _cross(a, b):
 def _as_axis(mid, v):
     if isinstance(v, Mapping):
         spec = v.get("circulate", v)
-        if "axis" not in spec:
+        if not isinstance(spec, Mapping) or "axis" not in spec:
             raise MegError(f"block {mid}: circulation spec needs an 'axis'")
         axis = spec["axis"]
         if isinstance(axis, str):
@@ -356,8 +372,8 @@ def _as_axis(mid, v):
             raise MegError(f"block {mid}: expected a signed coil axis such as '+z' "
                            f"or an (x, y, z) vector, got {v!r}")
         return _SIGNED_AXES[key]
-    vec = tuple(float(x) for x in v)
-    if len(vec) != 3 or _norm(vec) <= 0.0:
+    vec = _vec3(v, f"block {mid}: coil axis")
+    if _norm(vec) <= 0.0:
         raise MegError(f"block {mid}: coil axis must be a non-zero (x, y, z) vector")
     return vec
 
@@ -375,6 +391,11 @@ def check_coil_directions(mesh: MegMesh, expected=None, *, tol_deg: float = 5.0,
                           max_spread_deg: float = 20.0) -> dict[int, dict]:
     """Verify MCL8T current directions; returns ``coil_report``.
 
+    This compares each element's mean 1-5 direction with the wanted direction (for a
+    ring coil: the local tangent at the element centroid) and checks edge spread.  It
+    does not check winding continuity or element Jacobians, and the mean direction
+    reported for a whole ring carries no meaning.
+
     ``expected`` is ``{mid: (x, y, z)}``: the direction the positive current
     must have for that coil material.  Raises ``MegError`` when an element is
     off that axis by more than ``tol_deg`` (reversed ones are named as such),
@@ -383,6 +404,7 @@ def check_coil_directions(mesh: MegMesh, expected=None, *, tol_deg: float = 5.0,
     only the twist check runs; read the report to see what direction you got.
     """
     axes = _as_axes(expected)
+    by_id = {e.id: e for e in mesh.elements}
     for c in coil_directions(mesh):
         if c["spread_deg"] > max_spread_deg:
             raise MegError(
@@ -392,8 +414,7 @@ def check_coil_directions(mesh: MegMesh, expected=None, *, tol_deg: float = 5.0,
         if want is None:
             continue
         if isinstance(want, _Circulate):
-            el = next(x for x in mesh.elements if x.id == c["id"])
-            want = _wanted(mesh, el, want)
+            want = _wanted(mesh, by_id[c["id"]], want)
         ang = _angle_deg(c["direction"], want)
         if ang > tol_deg:
             kind = "reversed" if ang > 180.0 - tol_deg else "not along the requested axis"

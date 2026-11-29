@@ -116,17 +116,22 @@ END
 
 **Coil current per element (checked against an independent 2D solver).** `AMP1 x turn`
 is the current through the cross-section of *each* coil element, and `FLUM` is the sum
-over the elements of that MID. A 2D coil side (or any coil) built from n elements side
-by side across the cross-section therefore carries n times the intended current and
-reports n times the flux linkage: give `AMP1 = I / n` and read `FLUM / n`. Elements
-lined up in series along the current (the 24 hex elements of a ring coil in 3D) need no
-such division. The current direction follows the element node order, so a mesh written
-clockwise reverses the sign of `AMP1`; confirm the direction with a one-coil test before
-trusting torque or flux linkage. In the 2D check (SPM, 6 elements per side) the wrong
-handling gave a flux linkage 6x too large and a reversed iron field; with it the open-circuit
-phase flux agreed with NGSolve to 0.3 % (1.5 mm mesh). The same rule held for a 3D ring coil
-meshed with hexes across a 7 x 4 section (check: flux linkage 0.4 % from an axisymmetric NGSolve
-model with 880 elements) and for an axisymmetric (DIM R) iron-core solenoid (0.1 to 0.7 % for mu_r 100 to 10000).
+over the elements of that MID. When one coil side is subdivided into n equally weighted
+parallel elements (equal areas, same turn count, side by side across the cross-section),
+it therefore carries n times the intended current and reports n times the flux linkage:
+give `AMP1 = I / n` and read `FLUM / n`. Elements in series along the current (for
+example 24 hexes following a ring coil whose section is one element) need no division.
+Unequal element areas, different turn counts, separate circuits or other 3D current
+paths need their own weighting and are not covered by this rule. The element node order
+sets the physical current direction: in the tested clockwise order a given `AMP1` drove
+the current the opposite way. Confirm the direction with a one-coil test before trusting
+torque or flux linkage. Checks: a 2D SPM with 6 elements per coil side (without the
+division the flux linkage was 6x too large and the iron field reversed; with it the
+phase flux matched NGSolve with 0.3 % normalised RMS difference over seven rotor angles,
+1.5 mm mesh); a 3D air-core ring coil (880 MAGIC hexes, 20 parallel cells across the
+section: -0.41 % against an axisymmetric NGSolve model; 196 hexes, 7 cells: -1.1 %); an
+axisymmetric (DIM R) iron-core solenoid (differences of 0.1 to 0.7 % in magnitude over
+mu_r 100 to 10000 and three meshes, not shrinking to zero with refinement).
 
 ### Anisotropy / Lamination
 | Keyword | Description | Example |
@@ -772,17 +777,18 @@ Direction set by VEC1/VEC3 for MWV elements, or by element node order for MWL.
 ## Thin back iron: use a saturating curve (checked against an independent solver)
 A linear curve (two points, for example `HBCU 1 0 0` / `HBCU 1 1 500` in Oe/G,
 mu_r = 500) is extrapolated along its last slope, so a thin yoke that carries the
-flux of several magnets is driven to several tesla. In a coreless axial-flux PM
-model (2 mm yoke, 0.93 T magnets, magh1600) this made the result depend on the
-mesh: with 1/2/4 axial hex layers across the yoke the open-circuit phase flux
-rose 2.41 -> 2.46 -> 2.51 mWb-turn and the reported yoke BMAX rose
-1.7 -> 3.1 -> 9.6 T. With a saturating curve (initial mu_r 500, saturation
-polarisation 2 T, about 20 points up to 4e5 A/m) the same runs gave 2.349 / 2.375 /
-2.352 mWb-turn (yoke BMAX 1.2 -> 1.9 T) and agreed within 1 % with an independent
-NGSolve scalar-potential model using the same curve. So for sheet-like iron:
-give a saturating B-H curve, read BMAX per MID in the .mao, and repeat with more
-elements across the thickness before trusting a number; MMT thin-plate elements
-are the documented alternative for sheets (not tested on this model).
+flux of several magnets can be driven to several tesla. Observed in one coreless
+axial-flux PM model (2 mm yoke, 0.93 T magnets, magh1600), rotor angle 0: with
+the linear curve and 1/2/4 axial hex layers across the yoke the open-circuit
+phase flux drifted 2.41 -> 2.46 -> 2.51 mWb-turn and the reported yoke BMAX
+1.7 -> 3.1 -> 9.6 T. With a saturating curve (illustrative, not a measured steel:
+initial mu_r 500, saturation polarisation 2 T, about 20 points up to 4e5 A/m) the
+same three meshes gave 2.349 / 2.375 / 2.352 mWb-turn (BMAX 1.2 -> 1.9 T), within
+1 % of an independent NGSolve scalar-potential model using the same curve. The
+cause of the linear-curve drift was not established. For sheet-like iron: give a
+saturating B-H curve, read BMAX per MID in the .mao, and repeat with more elements
+across the thickness before trusting a number; MMT thin-plate elements are the
+documented alternative for sheets (not tested on this model).
 """
 
 # ============================================================
@@ -1571,10 +1577,12 @@ MESHING_GUIDELINES = """\
 
 ## Air-gapped cores: refine the iron at the gap (checked against two other solvers)
 For an axisymmetric pot core with a 1 mm centre-leg gap (mu_r 1000, MMB4R/MCL4R,
-Cubit mesh) the inductance depended on the element size of the iron next to the gap:
-gap-side size 1.5 mm (larger than the gap) gave -4.2 % against an independent NGSolve
-model, 1.0 mm -1.8 %, 0.5 mm +0.2 %. Make the elements beside a gap clearly smaller than
-the gap (about half or less) and confirm with one finer mesh before quoting an inductance.
+Cubit mesh) the inductance depended on the mesh: with iron element size 1.5 mm next to
+the gap (larger than the gap) it was -4.2 % from an independent NGSolve model, with
+1.0 mm -1.8 %, with 0.5 mm +0.2 % (the rest of the mesh was refined too, so the effect
+of the gap region alone was not isolated). For a gapped core, a gap-side element size of
+about half the gap is a reasonable starting point; confirm it with one finer mesh before
+quoting an inductance.
 """
 
 # ============================================================
@@ -1810,7 +1818,9 @@ because the direction changes from element to element. State the circulation ins
 `coil_axes={10: {"circulate": {"axis": "+z", "center": [0, 0, 0]}}}` (or
 `--coil-axis 10:ring+z[@x,y,z]`) means positive current runs counter-clockwise about that
 axis (right-hand rule) at every element; `orient_coils` reorders each element's nodes
-accordingly and the check reports the first element that disagrees.
+accordingly and the check reports the first element that disagrees. The check compares
+each element's 1-5 direction with the local tangent and its edge spread; it does not
+verify winding continuity or element Jacobians. Axis and centre must be finite numbers.
 
 ## DIM Selection
 | Argument | DIM suffix | Symmetry |

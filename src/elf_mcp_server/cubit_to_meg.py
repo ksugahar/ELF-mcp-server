@@ -22,7 +22,7 @@ import os
 import sys
 from typing import Mapping, Sequence
 
-from .meg_writer import (MegBlock, MegError, MegMesh, blocks_to_mesh,
+from .meg_writer import (MegBlock, MegError, MegMesh, _as_axes, blocks_to_mesh,
                          check_coil_directions, coil_report,
                          orient_coil_current, prefix_from_block_name,
                          write_meg)
@@ -258,14 +258,19 @@ def main(argv=None) -> int:
         if not (sep and mid.isdecimal() and int(mid) not in axes):
             ap.error(f"expected a unique BLOCK:AXIS for --coil-axis, got {item!r}")
         v = vec.strip()
-        if v.lower().startswith("ring"):
-            ax, _, ctr = v[4:].partition("@")
-            axes[int(mid)] = {"circulate": {"axis": ax.strip() or "+z",
-                                            "center": tuple(float(x) for x in ctr.split(",")) if ctr else (0.0, 0.0, 0.0)}}
-        elif v.lower() in ("+x", "-x", "+y", "-y", "+z", "-z"):
-            axes[int(mid)] = v
-        else:
-            axes[int(mid)] = tuple(float(x) for x in v.split(","))
+        try:
+            if v.lower().startswith("ring"):
+                ax, at, ctr = v[4:].partition("@")
+                spec = {"circulate": {"axis": ax.strip() or "+z",
+                                      "center": tuple(float(x) for x in ctr.split(",")) if at else (0.0, 0.0, 0.0)}}
+            elif v.lower() in ("+x", "-x", "+y", "-y", "+z", "-z"):
+                spec = v
+            else:
+                spec = tuple(float(x) for x in v.split(","))
+            _as_axes({int(mid): spec})          # reject bad axes before Cubit starts
+        except (MegError, ValueError) as exc:
+            ap.error(f"bad --coil-axis {item!r}: {exc}")
+        axes[int(mid)] = spec
     path = export_meg_from_file(a.model, a.out, a.dim, _parse_labels(a.labels),
                                 overwrite=a.overwrite, coil_axes=axes or None,
                                 orient_coils=a.orient_coils)

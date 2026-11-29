@@ -476,3 +476,74 @@ def test_ring_coil_circulation_is_checked_and_oriented_per_element():
     mw.check_coil_directions(fixed, spec)                             # orient_coil_current reverses every element
     flipped = mw.check_coil_directions(cw, {10: {"circulate": {"axis": "-z", "center": (0, 0, 0)}}})
     assert flipped[10]["elements"] == 12                              # clockwise is correct about -z
+
+
+@pytest.mark.parametrize("spec", [
+    {"circulate": {"axis": "+z", "center": (float("nan"), 0, 0)}},
+    {"circulate": {"axis": "+z", "center": (float("inf"), 0, 0)}},
+    {"circulate": {"axis": (float("nan"), 0, 1), "center": (0, 0, 0)}},
+    {"circulate": {"axis": "+z", "center": (0, 0)}},
+    {"circulate": {"axis": "+z", "center": "origin"}},
+    {"circulate": "+z"},
+    (float("nan"), 0, 1),
+])
+def test_non_finite_or_malformed_coil_axes_never_pass_a_reversed_coil(spec):
+    nodes, conn = _ring_mesh(order_ccw=False)          # reversed with respect to +z
+    mesh = mw.blocks_to_mesh(nodes, [mw.MegBlock("MCL", "hex8", conn, 10)], "T", scale=1.0)
+    for call in (mw.check_coil_directions, mw.orient_coil_current):
+        with pytest.raises(mw.MegError):
+            call(mesh, {10: spec})
+
+
+def test_non_finite_node_coordinates_are_rejected():
+    nodes, conn = _ring_mesh()
+    nodes[1] = (float("nan"), 0.0, 0.0)
+    with pytest.raises(mw.MegError, match="finite"):
+        mw.blocks_to_mesh(nodes, [mw.MegBlock("MCL", "hex8", conn, 10)], "T", scale=1.0)
+
+
+@pytest.mark.parametrize("item", ["10:ring+z@nan,0,0", "10:ring+z@0,0", "10:ring+z@", "10:ringq", "10:a,b,c"])
+def test_cli_rejects_bad_coil_axis_before_cubit(item, capsys):
+    from elf_mcp_server import cubit_to_meg as c2m
+
+    with pytest.raises(SystemExit):
+        c2m.main(["model.cub5", "out.meg", "--coil-axis", item])
+    assert "coil-axis" in capsys.readouterr().err
+
+
+def test_cubit_export_rejects_nan_ring_center_without_writing_meg(tmp_path):
+    from elf_mcp_server import cubit_to_meg as c2m
+
+    nodes, connectivity = _ring_mesh(order_ccw=False)
+
+    class ClockwiseRing(_StubCubit):
+        def get_block_id_list(self):
+            return [10]
+
+        def get_block_hexes(self, block):
+            return range(1, len(connectivity) + 1)
+
+        def get_block_pyramids(self, block):
+            return []
+
+        def get_connectivity(self, kind, index):
+            assert kind == "hex"
+            return connectivity[index - 1]
+
+        def get_nodal_coordinates(self, node):
+            return nodes[node]
+
+        def get_nodeset_id_list(self):
+            return []
+
+    output = tmp_path / "ring.meg"
+    for center, error in [
+        ((0, 0, 0), "reversed"),
+        ((float("nan"), 0, 0), "circulation center.*finite"),
+    ]:
+        with pytest.raises(mw.MegError, match=error):
+            c2m.export_meg_from_cubit(
+                ClockwiseRing(), output, labels={10: "MCL"},
+                coil_axes={10: {"circulate": {"axis": "+z", "center": center}}},
+            )
+        assert not output.exists()
