@@ -1,0 +1,1754 @@
+"""Run and generation consistency checks used by the force-method profile gate."""
+
+from __future__ import annotations
+
+import math
+import re
+from datetime import datetime
+
+
+_CASE_ROLES = {
+    "element_force": "MR02_01",
+    "maxwell_stress": "MR02_02",
+    "combined_methods": "MR02_03",
+}
+_EXPECTED_SOURCE_NAMES = {
+    f"{case_id}{suffix}"
+    for case_id in _CASE_ROLES.values()
+    for suffix in (".mai", ".mei")
+}
+_OUTPUT_ROLES = {
+    ".meg": "geometry_mesh",
+    ".mao": "run_log",
+    ".mag": "field_result",
+    ".mat": "matrix_state",
+    ".mac": "mark_state",
+}
+
+
+def _output_artifacts_complete(run: dict) -> bool:
+    artifacts = run.get("output_artifacts")
+    if not isinstance(artifacts, dict) or set(artifacts) != set(_OUTPUT_ROLES):
+        return False
+    for suffix, expected_role in _OUTPUT_ROLES.items():
+        row = artifacts.get(suffix)
+        if not isinstance(row, dict):
+            return False
+        if not (
+            row.get("role") == expected_role
+            and row.get("fresh") is True
+            and re.fullmatch(r"[0-9a-f]{64}", str(row.get("sha256") or ""))
+            and bool(str(row.get("modified_at_utc") or "").strip())
+        ):
+            return False
+    return True
+
+
+def _process_lifecycle_closes(run: dict) -> bool:
+    lifecycle = run.get("process_lifecycle")
+    if not isinstance(lifecycle, dict):
+        return False
+    children = lifecycle.get("owned_solver_children_after")
+    if not isinstance(children, list):
+        return False
+    alive = [row for row in children if isinstance(row, dict) and row.get("alive") is True]
+    return (
+        lifecycle.get("seat_released") is True
+        and not alive
+        and run.get("owned_process_count_after") == len(alive) == 0
+    )
+
+
+def _mao_terminal_record_flushed(run: dict) -> bool:
+    artifacts = run.get("output_artifacts")
+    artifacts = artifacts if isinstance(artifacts, dict) else {}
+    mao = artifacts.get(".mao")
+    mao = mao if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record")
+    if terminal is None:
+        return True
+    if not isinstance(terminal, dict):
+        return False
+
+    def timestamp(value: object) -> float | None:
+        try:
+            return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+        except (TypeError, ValueError):
+            return None
+
+    solver_completed = timestamp(run.get("solver_completed_at_utc"))
+    flush_completed = timestamp(terminal.get("flush_completed_at_utc"))
+    return (
+        bool(str(terminal.get("record_id", "")))
+        and terminal.get("durably_flushed") is True
+        and solver_completed is not None
+        and flush_completed is not None
+        and flush_completed >= solver_completed
+    )
+
+
+def _opened_result_matches_session_model(run: dict) -> bool:
+    identity = run.get("session_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    solver_session = str(identity.get("solver_session_generation", ""))
+    result_session = str(identity.get("result_open_session_generation", ""))
+    session_model = str(identity.get("session_model_generation", ""))
+    result_model = str(identity.get("opened_result_model_generation", ""))
+    return (
+        bool(solver_session)
+        and solver_session == result_session
+        and bool(session_model)
+        and session_model == result_model
+    )
+
+
+def _result_material_matches_current_generation(run: dict) -> bool:
+    identity = run.get("material_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    session = run.get("session_identity")
+    session = session if isinstance(session, dict) else {}
+    session_model = str(session.get("session_model_generation", ""))
+    model_generation = str(identity.get("model_generation", ""))
+    material_generation = str(identity.get("material_table_generation", ""))
+    return (
+        bool(session_model)
+        and model_generation == session_model
+        and str(identity.get("result_model_generation", "")) == model_generation
+        and bool(material_generation)
+        and str(identity.get("result_material_table_generation", ""))
+        == material_generation
+    )
+
+
+def _terminal_convergence_recorded(run: dict) -> bool:
+    artifacts = run.get("output_artifacts")
+    artifacts = artifacts if isinstance(artifacts, dict) else {}
+    mao = artifacts.get(".mao")
+    mao = mao if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record")
+    if terminal is None:
+        return True
+    if not isinstance(terminal, dict):
+        return False
+    convergence = terminal.get("convergence_record")
+    if not isinstance(convergence, dict):
+        return False
+    try:
+        iteration_count = int(convergence["iteration_count"])
+        residual = float(convergence["final_residual_norm"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return (
+        convergence.get("status") == "converged"
+        and convergence.get("solver_exit_code") == run.get("solver_exit_code") == 0
+        and iteration_count >= 1
+        and math.isfinite(residual)
+        and residual >= 0.0
+        and convergence.get("terminal_record_id") == terminal.get("record_id")
+    )
+
+
+def _mao_terminal_matches_current_job(run: dict) -> bool:
+    artifacts = run.get("output_artifacts")
+    artifacts = artifacts if isinstance(artifacts, dict) else {}
+    mao = artifacts.get(".mao")
+    mao = mao if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record")
+    if terminal is None:
+        return True
+    if not isinstance(terminal, dict):
+        return False
+    try:
+        block_index = int(terminal["terminal_block_index"])
+        selected_index = int(terminal["selected_terminal_block_index"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    job_generation = str(terminal.get("job_generation", ""))
+    return (
+        bool(job_generation)
+        and terminal.get("parsed_terminal_job_generation") == job_generation
+        and block_index >= 0
+        and selected_index == block_index
+    )
+
+
+def _force_surface_orientation_matches_remesh(run: dict) -> bool:
+    identity = run.get("force_surface_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    surface_generation = str(identity.get("surface_mesh_generation", ""))
+    orientation_digest = str(identity.get("surface_orientation_digest", ""))
+    return (
+        bool(surface_generation)
+        and identity.get("orientation_sign_generation") == surface_generation
+        and identity.get("force_integration_surface_generation")
+        == surface_generation
+        and bool(orientation_digest)
+        and identity.get("force_orientation_digest") == orientation_digest
+        and identity.get("surface_remeshed") is True
+    )
+
+
+def _mao_result_matches_live_model_digest(run: dict) -> bool:
+    identity = run.get("mao_model_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    artifacts = artifacts if isinstance(artifacts, dict) else {}
+    mao = artifacts.get(".mao")
+    mao = mao if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record")
+    terminal = terminal if isinstance(terminal, dict) else {}
+    live_digest = str(identity.get("live_model_sha256", ""))
+    embedded_digest = str(identity.get("mao_embedded_model_sha256", ""))
+    job_generation = str(identity.get("job_generation", ""))
+    return (
+        bool(str(identity.get("job_name", "")).strip())
+        and bool(re.fullmatch(r"[0-9a-f]{64}", live_digest))
+        and embedded_digest == live_digest
+        and bool(job_generation)
+        and identity.get("mao_job_generation") == job_generation
+        and terminal.get("job_generation") == job_generation
+    )
+
+
+def _linear_motor_terminal_sequence_matches_job(run: dict) -> bool:
+    identity = run.get("linear_motor_terminal_sequence")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    artifacts = artifacts if isinstance(artifacts, dict) else {}
+    mao = artifacts.get(".mao")
+    mao = mao if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record")
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    terminals = identity.get("terminal_sequence")
+    travel_direction = identity.get("positive_travel_direction")
+    thrust_direction = identity.get("thrust_positive_direction")
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("terminal_sequence_job_generation") == job_generation
+        and identity.get("thrust_observable_job_generation") == job_generation
+        and terminals == ["U", "V", "W"]
+        and len(set(terminals)) == 3
+        and identity.get("travel_axis") in {"x", "y", "z"}
+        and identity.get("thrust_axis") == identity.get("travel_axis")
+        and type(travel_direction) is int
+        and type(thrust_direction) is int
+        and travel_direction in {-1, 1}
+        and thrust_direction == travel_direction
+    )
+
+
+def _mao_subcase_selection_matches_current_run(run: dict) -> bool:
+    identity = run.get("mao_subcase_selection_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    available_indices = identity.get("available_subcase_indices")
+    requested_index = identity.get("current_requested_subcase_index")
+    selected_index = identity.get("selected_subcase_index")
+    digest = str(identity.get("selected_subcase_output_sha256", ""))
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("mao_result_job_generation") == job_generation
+        and isinstance(available_indices, list)
+        and bool(available_indices)
+        and all(type(index) is int and index >= 0 for index in available_indices)
+        and len(set(available_indices)) == len(available_indices)
+        and type(requested_index) is int
+        and requested_index in available_indices
+        and selected_index == requested_index
+        and identity.get("selected_subcase_job_generation") == job_generation
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+    )
+
+
+def _terminal_convergence_matches_final_material_update(run: dict) -> bool:
+    identity = run.get("terminal_convergence_material_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    material_generation = str(identity.get("final_material_update_generation", ""))
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("terminal_record_job_generation") == job_generation
+        and bool(str(identity.get("terminal_record_id", "")))
+        and identity.get("terminal_record_id") == terminal.get("record_id")
+        and bool(material_generation)
+        and identity.get("terminal_convergence_material_generation")
+        == material_generation
+    )
+
+
+def _mao_record_count_trailer_matches_current_body(run: dict) -> bool:
+    identity = run.get("mao_record_count_trailer_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    body_digest = str(identity.get("body_record_digest_sha256", ""))
+    trailer_digest = str(identity.get("trailer_body_digest_sha256", ""))
+    try:
+        body_count = int(identity["parsed_body_record_count"])
+        trailer_count = int(identity["declared_trailer_record_count"])
+    except (KeyError, TypeError, ValueError):
+        body_count = trailer_count = -1
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("mao_body_job_generation") == job_generation
+        and identity.get("mao_trailer_job_generation") == job_generation
+        and body_count > 0
+        and trailer_count == body_count
+        and re.fullmatch(r"[0-9a-f]{64}", body_digest) is not None
+        and trailer_digest == body_digest
+        and identity.get("trailer_present") is True
+    )
+
+
+def _nonlinear_scaled_residual_matches_current_iteration(run: dict) -> bool:
+    identity = run.get("nonlinear_residual_scaled_norm_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    material_generation = str(identity.get("material_state_generation", ""))
+    residual_generation = str(identity.get("residual_vector_generation", ""))
+    try:
+        terminal_iteration = int(identity["terminal_iteration_index"])
+        residual_iteration = int(identity["residual_iteration_index"])
+        scaling_iteration = int(identity["scaling_norm_iteration_index"])
+        scaled_norm = float(identity["scaled_residual_norm"])
+        tolerance = float(identity["terminal_tolerance"])
+    except (KeyError, TypeError, ValueError):
+        terminal_iteration = residual_iteration = scaling_iteration = -1
+        scaled_norm = tolerance = math.nan
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and terminal_iteration >= 0
+        and residual_iteration == terminal_iteration
+        and scaling_iteration == terminal_iteration
+        and bool(material_generation)
+        and identity.get("residual_material_state_generation")
+        == material_generation
+        and identity.get("scaling_norm_material_state_generation")
+        == material_generation
+        and bool(residual_generation)
+        and identity.get("scaled_norm_residual_generation") == residual_generation
+        and math.isfinite(scaled_norm)
+        and scaled_norm >= 0.0
+        and math.isfinite(tolerance)
+        and tolerance > 0.0
+        and scaled_norm <= tolerance
+    )
+
+
+def _mao_record_precision_matches_header(run: dict) -> bool:
+    identity = run.get("mao_record_precision_header_payload_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    record_generation = str(identity.get("record_generation", ""))
+    precision = str(identity.get("header_float_precision", ""))
+    expected_bytes = {"float32": 4, "float64": 8}.get(precision)
+    try:
+        header_bytes = int(identity.get("header_bytes_per_float"))
+        payload_bytes = int(identity.get("payload_bytes_per_float"))
+    except (TypeError, ValueError):
+        header_bytes = payload_bytes = -1
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("record_header_job_generation") == job_generation
+        and identity.get("record_payload_job_generation") == job_generation
+        and bool(record_generation)
+        and identity.get("header_record_generation") == record_generation
+        and identity.get("payload_record_generation") == record_generation
+        and expected_bytes is not None
+        and identity.get("payload_float_precision") == precision
+        and header_bytes == expected_bytes
+        and payload_bytes == expected_bytes
+        and identity.get("header_endianness") in {"little", "big"}
+        and identity.get("payload_endianness") == identity.get("header_endianness")
+    )
+
+
+def _material_id_table_matches_current_model(run: dict) -> bool:
+    identity = run.get("material_id_table_model_generation_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    model_generation = str(identity.get("active_model_generation", ""))
+    material_table = identity.get("material_id_table")
+    result_ids = identity.get("result_region_material_ids")
+    resolved_ids = identity.get("resolved_material_ids")
+    table_digest = str(identity.get("material_id_table_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(model_generation)
+        and identity.get("result_region_model_generation") == model_generation
+        and identity.get("material_id_table_model_generation") == model_generation
+        and isinstance(material_table, dict)
+        and bool(material_table)
+        and all(str(key).isdigit() and bool(str(value)) for key, value in material_table.items())
+        and isinstance(result_ids, list)
+        and bool(result_ids)
+        and resolved_ids == result_ids
+        and all(str(material_id) in material_table for material_id in result_ids)
+        and re.fullmatch(r"[0-9a-f]{64}", table_digest) is not None
+        and identity.get("result_material_mapping_sha256") == table_digest
+    )
+
+
+def _mao_section_offset_alignment_matches_payload(run: dict) -> bool:
+    identity = run.get("mao_section_offset_byte_order_alignment_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    section_generation = str(identity.get("section_generation", ""))
+    try:
+        section_offset = int(identity.get("section_offset_bytes"))
+        decoded_offset = int(identity.get("decoded_section_offset_bytes"))
+        section_count = int(identity.get("section_byte_count"))
+        decoded_count = int(identity.get("decoded_section_byte_count"))
+        alignment = int(identity.get("section_alignment_bytes"))
+        decoded_alignment = int(identity.get("decoded_section_alignment_bytes"))
+    except (TypeError, ValueError):
+        section_offset = decoded_offset = section_count = decoded_count = -1
+        alignment = decoded_alignment = -1
+    section_digest = str(identity.get("section_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(section_generation)
+        and identity.get("section_header_generation") == section_generation
+        and identity.get("section_payload_generation") == section_generation
+        and section_offset >= 0
+        and decoded_offset == section_offset
+        and section_count > 0
+        and decoded_count == section_count
+        and identity.get("section_byte_order") in {"little", "big"}
+        and identity.get("decoded_section_byte_order")
+        == identity.get("section_byte_order")
+        and alignment > 0
+        and decoded_alignment == alignment
+        and section_offset % alignment == 0
+        and re.fullmatch(r"[0-9a-f]{64}", section_digest) is not None
+        and str(identity.get("decoded_section_sha256", "")).lower()
+        == section_digest
+    )
+
+
+def _material_temperature_interpolation_matches_table(run: dict) -> bool:
+    identity = run.get("material_temperature_interpolation_table_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    material_generation = str(identity.get("material_generation", ""))
+    table_generation = str(identity.get("temperature_table_generation", ""))
+    try:
+        requested = float(identity.get("requested_temperature_c"))
+        lower = float(identity.get("lower_temperature_c"))
+        upper = float(identity.get("upper_temperature_c"))
+        weight = float(identity.get("interpolation_weight"))
+    except (TypeError, ValueError):
+        requested = lower = upper = weight = math.nan
+    table_digest = str(identity.get("temperature_table_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(material_generation)
+        and identity.get("resolved_material_generation") == material_generation
+        and bool(table_generation)
+        and identity.get("interpolation_weight_table_generation")
+        == table_generation
+        and identity.get("result_temperature_table_generation") == table_generation
+        and all(math.isfinite(value) for value in (requested, lower, upper, weight))
+        and lower < requested < upper
+        and math.isclose(
+            weight,
+            (requested - lower) / (upper - lower),
+            rel_tol=1.0e-12,
+            abs_tol=1.0e-12,
+        )
+        and re.fullmatch(r"[0-9a-f]{64}", table_digest) is not None
+        and str(identity.get("interpolation_table_sha256", "")).lower()
+        == table_digest
+    )
+
+
+def _mao_floating_precision_record_layout_matches(run: dict) -> bool:
+    identity = run.get("mao_floating_precision_record_layout_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    layout_generation = str(identity.get("record_layout_generation", ""))
+    try:
+        scalar_bytes = int(identity.get("declared_scalar_bytes"))
+        decoder_scalar_bytes = int(identity.get("decoder_scalar_bytes"))
+        stride = int(identity.get("record_stride_bytes"))
+        decoded_stride = int(identity.get("decoded_record_stride_bytes"))
+    except (TypeError, ValueError):
+        scalar_bytes = decoder_scalar_bytes = stride = decoded_stride = -1
+    layout_digest = str(identity.get("record_layout_sha256", "")).lower()
+    precision_bytes = {"float32": 4, "float64": 8}
+    precision = identity.get("declared_floating_precision")
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(layout_generation)
+        and identity.get("decoder_record_layout_generation") == layout_generation
+        and precision in precision_bytes
+        and identity.get("decoder_floating_precision") == precision
+        and scalar_bytes == precision_bytes[precision]
+        and decoder_scalar_bytes == scalar_bytes
+        and stride > 0
+        and stride % scalar_bytes == 0
+        and decoded_stride == stride
+        and re.fullmatch(r"[0-9a-f]{64}", layout_digest) is not None
+        and str(identity.get("decoded_record_layout_sha256", "")).lower()
+        == layout_digest
+    )
+
+
+def _nonlinear_history_residual_scaling_matches_mesh(run: dict) -> bool:
+    identity = run.get("nonlinear_history_residual_scaling_mesh_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    mao = run.get("output_artifacts")
+    mao = mao.get(".mao") if isinstance(mao, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    mesh_generation = str(identity.get("mesh_generation", ""))
+    try:
+        vector_size = int(identity.get("residual_scaling_vector_size"))
+        dof_count = int(identity.get("active_dof_count"))
+    except (TypeError, ValueError):
+        vector_size = dof_count = -1
+    scaling_digest = str(identity.get("residual_scaling_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(mesh_generation)
+        and identity.get("nonlinear_history_mesh_generation") == mesh_generation
+        and identity.get("residual_scaling_mesh_generation") == mesh_generation
+        and identity.get("residual_norm_basis") == "scaled_l2"
+        and identity.get("history_residual_norm_basis")
+        == identity.get("residual_norm_basis")
+        and vector_size > 0
+        and vector_size == dof_count
+        and re.fullmatch(r"[0-9a-f]{64}", scaling_digest) is not None
+        and str(identity.get("history_residual_scaling_sha256", "")).lower()
+        == scaling_digest
+    )
+
+
+def _mao_section_endian_marker_matches_decoder(run: dict) -> bool:
+    identity = run.get("mao_section_endian_marker_decoder_generation_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    layout_generation = str(identity.get("section_layout_generation", ""))
+    marker_digest = str(identity.get("endian_marker_sha256", "")).lower()
+    byte_order = identity.get("declared_byte_order")
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(layout_generation)
+        and identity.get("endian_marker_section_layout_generation")
+        == layout_generation
+        and identity.get("decoder_section_layout_generation") == layout_generation
+        and byte_order in {"little", "big"}
+        and identity.get("endian_marker_byte_order") == byte_order
+        and identity.get("decoder_byte_order") == byte_order
+        and re.fullmatch(r"[0-9a-f]{64}", marker_digest) is not None
+        and str(identity.get("decoded_endian_marker_sha256", "")).lower()
+        == marker_digest
+    )
+
+
+def _coil_group_map_matches_current_numbering(run: dict) -> bool:
+    identity = run.get("coil_group_map_model_numbering_generation_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    numbering_generation = str(identity.get("model_numbering_generation", ""))
+    conductor_ids = identity.get("conductor_ids")
+    mapped_ids = identity.get("mapped_conductor_ids")
+    group_ids = identity.get("coil_group_ids")
+    map_digest = str(identity.get("coil_group_map_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(numbering_generation)
+        and identity.get("conductor_result_model_numbering_generation")
+        == numbering_generation
+        and identity.get("coil_group_map_model_numbering_generation")
+        == numbering_generation
+        and isinstance(conductor_ids, list)
+        and bool(conductor_ids)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool)
+            for value in conductor_ids
+        )
+        and len(set(conductor_ids)) == len(conductor_ids)
+        and mapped_ids == conductor_ids
+        and isinstance(group_ids, list)
+        and len(group_ids) == len(conductor_ids)
+        and all(isinstance(value, str) and bool(value) for value in group_ids)
+        and len(set(group_ids)) == len(group_ids)
+        and re.fullmatch(r"[0-9a-f]{64}", map_digest) is not None
+        and str(identity.get("result_coil_group_map_sha256", "")).lower()
+        == map_digest
+    )
+
+
+def _mao_record_stride_alignment_matches_section(run: dict) -> bool:
+    identity = run.get("mao_record_stride_alignment_section_generation_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    layout_generation = str(identity.get("section_layout_generation", ""))
+    try:
+        stride = int(identity.get("record_stride_bytes"))
+        decoded_stride = int(identity.get("decoder_record_stride_bytes"))
+        alignment = int(identity.get("record_alignment_bytes"))
+        decoded_alignment = int(identity.get("decoder_record_alignment_bytes"))
+    except (TypeError, ValueError):
+        stride = decoded_stride = alignment = decoded_alignment = -1
+    offsets = identity.get("record_offsets")
+    decoded_offsets = identity.get("decoded_record_offsets")
+    layout_digest = str(identity.get("section_layout_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(layout_generation)
+        and identity.get("record_stride_section_layout_generation")
+        == layout_generation
+        and identity.get("alignment_section_layout_generation")
+        == layout_generation
+        and identity.get("decoder_section_layout_generation") == layout_generation
+        and stride > 0
+        and stride == decoded_stride
+        and alignment > 0
+        and alignment == decoded_alignment
+        and stride % alignment == 0
+        and isinstance(offsets, list)
+        and len(offsets) >= 2
+        and all(
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and value >= 0
+            and value % alignment == 0
+            for value in offsets
+        )
+        and all(right - left == stride for left, right in zip(offsets, offsets[1:]))
+        and decoded_offsets == offsets
+        and re.fullmatch(r"[0-9a-f]{64}", layout_digest) is not None
+        and str(identity.get("decoded_section_layout_sha256", "")).lower()
+        == layout_digest
+    )
+
+
+def _material_curve_region_map_matches_model_reorder(run: dict) -> bool:
+    identity = run.get("material_curve_id_region_assignment_model_reorder_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    reorder_generation = str(identity.get("model_reorder_generation", ""))
+    curve_ids = identity.get("material_curve_ids")
+    region_ids = identity.get("region_ids")
+    map_digest = str(
+        identity.get("material_curve_region_map_sha256", "")
+    ).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(reorder_generation)
+        and identity.get("material_assignment_model_reorder_generation")
+        == reorder_generation
+        and identity.get("result_region_model_reorder_generation")
+        == reorder_generation
+        and isinstance(curve_ids, list)
+        and isinstance(region_ids, list)
+        and bool(curve_ids)
+        and len(curve_ids) == len(region_ids)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool)
+            for value in curve_ids + region_ids
+        )
+        and len(set(curve_ids)) == len(curve_ids)
+        and len(set(region_ids)) == len(region_ids)
+        and identity.get("assigned_material_curve_ids") == curve_ids
+        and identity.get("result_region_ids") == region_ids
+        and re.fullmatch(r"[0-9a-f]{64}", map_digest) is not None
+        and str(
+            identity.get("result_material_curve_region_map_sha256", "")
+        ).lower()
+        == map_digest
+    )
+
+
+def _hysteresis_curve_branch_units_match_region_generation(run: dict) -> bool:
+    identity = run.get("hysteresis_curve_branch_unit_region_generation_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    material_generation = str(identity.get("material_generation", ""))
+    region_generation = str(identity.get("region_map_generation", ""))
+    branches = identity.get("curve_branches")
+    units = identity.get("field_units")
+    region_ids = identity.get("region_ids")
+    map_digest = str(identity.get("curve_region_map_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(material_generation)
+        and identity.get("result_material_generation") == material_generation
+        and bool(region_generation)
+        and identity.get("curve_branch_region_map_generation")
+        == region_generation
+        and identity.get("field_unit_region_map_generation")
+        == region_generation
+        and identity.get("result_region_map_generation") == region_generation
+        and isinstance(branches, list)
+        and bool(branches)
+        and len(set(branches)) == len(branches)
+        and all(branch in {"ascending", "descending"} for branch in branches)
+        and identity.get("parsed_curve_branches") == branches
+        and units == {"B": "T", "H": "A/m"}
+        and identity.get("parsed_field_units") == units
+        and isinstance(region_ids, list)
+        and len(region_ids) == len(branches)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool)
+            for value in region_ids
+        )
+        and len(set(region_ids)) == len(region_ids)
+        and identity.get("curve_region_ids") == region_ids
+        and re.fullmatch(r"[0-9a-f]{64}", map_digest) is not None
+        and str(identity.get("result_curve_region_map_sha256", "")).lower()
+        == map_digest
+    )
+
+
+def _run_result_iteration_table_matches_solver_generation(run: dict) -> bool:
+    identity = run.get(
+        "run_result_step_solver_iteration_table_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    solver_generation = str(identity.get("solver_run_generation", ""))
+    step_ids = identity.get("step_ids")
+    iteration_indices = identity.get("iteration_indices")
+    convergence_rows = identity.get("convergence_rows")
+    table_digest = str(
+        identity.get("solver_iteration_table_sha256", "")
+    ).lower()
+    rows_valid = (
+        isinstance(convergence_rows, list)
+        and isinstance(step_ids, list)
+        and isinstance(iteration_indices, list)
+        and len(convergence_rows) == len(step_ids) == len(iteration_indices)
+        and all(
+            isinstance(row, dict)
+            and row.get("step_id") == step_id
+            and row.get("iteration_index") == iteration_index
+            and row.get("converged") is True
+            for row, step_id, iteration_index in zip(
+                convergence_rows, step_ids, iteration_indices
+            )
+        )
+    )
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(solver_generation)
+        and identity.get("run_result_solver_generation") == solver_generation
+        and identity.get("step_table_solver_generation") == solver_generation
+        and identity.get("iteration_table_solver_generation")
+        == solver_generation
+        and identity.get("convergence_table_solver_generation")
+        == solver_generation
+        and isinstance(step_ids, list)
+        and bool(step_ids)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool) and value >= 0
+            for value in step_ids
+        )
+        and len(set(step_ids)) == len(step_ids)
+        and step_ids == sorted(step_ids)
+        and identity.get("parsed_step_ids") == step_ids
+        and isinstance(iteration_indices, list)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool) and value >= 0
+            for value in iteration_indices
+        )
+        and iteration_indices == sorted(iteration_indices)
+        and identity.get("parsed_iteration_indices") == iteration_indices
+        and rows_valid
+        and identity.get("parsed_convergence_rows") == convergence_rows
+        and re.fullmatch(r"[0-9a-f]{64}", table_digest) is not None
+        and str(
+            identity.get("parsed_solver_iteration_table_sha256", "")
+        ).lower()
+        == table_digest
+    )
+
+
+def _material_region_property_table_matches_unit_index_generation(run: dict) -> bool:
+    identity = run.get(
+        "material_region_property_table_unit_index_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    table_generation = str(identity.get("material_table_generation", ""))
+    region_ids = identity.get("region_ids")
+    row_indices = identity.get("property_row_indices")
+    units = identity.get("property_units")
+    digest = str(identity.get("material_region_table_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(table_generation)
+        and all(
+            identity.get(key) == table_generation
+            for key in (
+                "region_material_table_generation",
+                "unit_material_table_generation",
+                "index_material_table_generation",
+            )
+        )
+        and isinstance(region_ids, list)
+        and bool(region_ids)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool)
+            for value in region_ids
+        )
+        and len(set(region_ids)) == len(region_ids)
+        and identity.get("result_region_ids") == region_ids
+        and isinstance(row_indices, list)
+        and len(row_indices) == len(region_ids)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool) and value >= 0
+            for value in row_indices
+        )
+        and len(set(row_indices)) == len(row_indices)
+        and identity.get("result_property_row_indices") == row_indices
+        and isinstance(units, list)
+        and len(units) == len(region_ids)
+        and all(bool(str(value)) for value in units)
+        and identity.get("result_property_units") == units
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("result_material_region_table_sha256", "")).lower()
+        == digest
+    )
+
+
+def _result_observables_match_frame_unit_generation(run: dict) -> bool:
+    identity = run.get(
+        "result_scalar_vector_coordinate_frame_unit_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    observable_generation = str(identity.get("observable_generation", ""))
+    scalar_names = identity.get("scalar_names")
+    scalar_units = identity.get("scalar_units")
+    vector_names = identity.get("vector_names")
+    vector_units = identity.get("vector_units")
+    frame = str(identity.get("coordinate_frame_id", ""))
+    transform_digest = str(
+        identity.get("coordinate_transform_sha256", "")
+    ).lower()
+    table_digest = str(identity.get("observable_table_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(observable_generation)
+        and all(
+            identity.get(key) == observable_generation
+            for key in (
+                "scalar_observable_generation",
+                "vector_observable_generation",
+                "frame_observable_generation",
+                "unit_observable_generation",
+            )
+        )
+        and isinstance(scalar_names, list)
+        and bool(scalar_names)
+        and len(set(scalar_names)) == len(scalar_names)
+        and identity.get("parsed_scalar_names") == scalar_names
+        and isinstance(scalar_units, list)
+        and len(scalar_units) == len(scalar_names)
+        and identity.get("parsed_scalar_units") == scalar_units
+        and isinstance(vector_names, list)
+        and bool(vector_names)
+        and len(set(vector_names)) == len(vector_names)
+        and identity.get("parsed_vector_names") == vector_names
+        and isinstance(vector_units, list)
+        and len(vector_units) == len(vector_names)
+        and identity.get("parsed_vector_units") == vector_units
+        and frame in {"global-cartesian", "body-local"}
+        and identity.get("parsed_coordinate_frame_id") == frame
+        and re.fullmatch(r"[0-9a-f]{64}", transform_digest) is not None
+        and str(
+            identity.get("parsed_coordinate_transform_sha256", "")
+        ).lower()
+        == transform_digest
+        and re.fullmatch(r"[0-9a-f]{64}", table_digest) is not None
+        and str(identity.get("parsed_observable_table_sha256", "")).lower()
+        == table_digest
+    )
+
+
+def _output_record_matches_version_endian_length_generation(run: dict) -> bool:
+    identity = run.get(
+        "output_record_version_endian_length_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    output_generation = str(identity.get("output_file_generation", ""))
+    version = identity.get("record_version")
+    byte_order = identity.get("byte_order")
+    record_length = identity.get("record_length_bytes")
+    payload_length = identity.get("payload_length_bytes")
+    digest = str(identity.get("output_record_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(output_generation)
+        and all(
+            identity.get(key) == output_generation
+            for key in (
+                "record_version_output_file_generation",
+                "byte_order_output_file_generation",
+                "record_length_output_file_generation",
+            )
+        )
+        and isinstance(version, int)
+        and not isinstance(version, bool)
+        and version > 0
+        and identity.get("parsed_record_version") == version
+        and byte_order in {"little", "big"}
+        and identity.get("parsed_byte_order") == byte_order
+        and isinstance(record_length, int)
+        and not isinstance(record_length, bool)
+        and record_length > 0
+        and identity.get("parsed_record_length_bytes") == record_length
+        and isinstance(payload_length, int)
+        and not isinstance(payload_length, bool)
+        and 0 < payload_length <= record_length
+        and identity.get("parsed_payload_length_bytes") == payload_length
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("parsed_output_record_sha256", "")).lower()
+        == digest
+    )
+
+
+def _winding_matches_turn_current_phase_region_generation(run: dict) -> bool:
+    identity = run.get(
+        "winding_turn_current_phase_region_map_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    model_generation = str(identity.get("model_generation", ""))
+    phases = identity.get("phase_order")
+    turns = identity.get("turn_counts")
+    currents = identity.get("complex_currents_a")
+    region_ids = identity.get("region_ids")
+    region_map = identity.get("phase_region_map")
+    digest = str(identity.get("winding_input_table_sha256", "")).lower()
+    phases_ok = (
+        isinstance(phases, list)
+        and bool(phases)
+        and all(bool(str(value).strip()) for value in phases)
+        and len(set(phases)) == len(phases)
+    )
+    turns_ok = (
+        isinstance(turns, list)
+        and phases_ok
+        and len(turns) == len(phases)
+        and all(
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and value > 0
+            for value in turns
+        )
+    )
+    currents_ok = (
+        isinstance(currents, list)
+        and phases_ok
+        and len(currents) == len(phases)
+        and all(
+            isinstance(value, list)
+            and len(value) == 2
+            and all(
+                isinstance(component, (int, float))
+                and not isinstance(component, bool)
+                and math.isfinite(float(component))
+                for component in value
+            )
+            for value in currents
+        )
+    )
+    regions_ok = (
+        isinstance(region_ids, list)
+        and phases_ok
+        and len(region_ids) == len(phases)
+        and all(
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and value > 0
+            for value in region_ids
+        )
+        and len(set(region_ids)) == len(region_ids)
+    )
+    expected_map = (
+        [[phase, region] for phase, region in zip(phases, region_ids)]
+        if phases_ok and regions_ok
+        else []
+    )
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(model_generation)
+        and all(
+            identity.get(key) == model_generation
+            for key in (
+                "turn_count_model_generation",
+                "current_phase_model_generation",
+                "region_map_model_generation",
+            )
+        )
+        and phases_ok
+        and identity.get("resolved_phase_order") == phases
+        and turns_ok
+        and identity.get("resolved_turn_counts") == turns
+        and currents_ok
+        and identity.get("resolved_complex_currents_a") == currents
+        and regions_ok
+        and identity.get("resolved_region_ids") == region_ids
+        and region_map == expected_map
+        and identity.get("resolved_phase_region_map") == region_map
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("resolved_winding_input_table_sha256", "")).lower()
+        == digest
+    )
+
+
+def _bem_panel_material_region_matches_model_generation(run: dict) -> bool:
+    identity = run.get(
+        "bem_panel_group_material_permeability_region_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    model_generation = str(identity.get("model_generation", ""))
+    panel_ids = identity.get("panel_group_ids")
+    orientations = identity.get("region_orientations")
+    permeabilities = identity.get("relative_permeabilities")
+    region_map = identity.get("panel_material_region_map")
+    digest = str(identity.get("panel_region_table_sha256", "")).lower()
+    panels_ok = (
+        isinstance(panel_ids, list)
+        and bool(panel_ids)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool) and value > 0
+            for value in panel_ids
+        )
+        and len(set(panel_ids)) == len(panel_ids)
+    )
+    orientations_ok = (
+        isinstance(orientations, list)
+        and panels_ok
+        and len(orientations) == len(panel_ids)
+        and all(value in {-1, 1} for value in orientations)
+    )
+    permeability_ok = (
+        isinstance(permeabilities, list)
+        and panels_ok
+        and len(permeabilities) == len(panel_ids)
+        and all(
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(float(value))
+            and float(value) > 0.0
+            for value in permeabilities
+        )
+    )
+    expected_map = (
+        [
+            [panel_id, material_index, orientation]
+            for material_index, (panel_id, orientation) in enumerate(
+                zip(panel_ids, orientations), start=1
+            )
+        ]
+        if panels_ok and orientations_ok
+        else []
+    )
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(model_generation)
+        and all(
+            identity.get(key) == model_generation
+            for key in (
+                "panel_group_model_generation",
+                "region_orientation_model_generation",
+                "permeability_map_model_generation",
+                "result_model_generation",
+            )
+        )
+        and panels_ok
+        and identity.get("result_panel_group_ids") == panel_ids
+        and orientations_ok
+        and identity.get("result_region_orientations") == orientations
+        and permeability_ok
+        and identity.get("result_relative_permeabilities") == permeabilities
+        and region_map == expected_map
+        and identity.get("result_panel_material_region_map") == region_map
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("result_panel_region_table_sha256", "")).lower()
+        == digest
+    )
+
+
+def _position_sweep_force_rows_match_generation(run: dict) -> bool:
+    identity = run.get("position_sweep_force_frame_unit_row_generation_identity")
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    sweep_generation = str(identity.get("sweep_generation", ""))
+    frame = str(identity.get("force_frame", ""))
+    unit = str(identity.get("force_unit", ""))
+    row_keys = identity.get("row_keys")
+    digest = str(identity.get("position_force_table_sha256", "")).lower()
+    try:
+        positions = [float(value) for value in identity.get("positions_m", [])]
+        result_positions = [
+            float(value) for value in identity.get("result_positions_m", [])
+        ]
+        force_rows = [
+            [float(value) for value in row]
+            for row in identity.get("force_rows", [])
+        ]
+        result_force_rows = [
+            [float(value) for value in row]
+            for row in identity.get("result_force_rows", [])
+        ]
+    except (TypeError, ValueError):
+        positions = result_positions = []
+        force_rows = result_force_rows = []
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(sweep_generation)
+        and all(
+            identity.get(key) == sweep_generation
+            for key in (
+                "position_key_sweep_generation",
+                "force_frame_sweep_generation",
+                "unit_sweep_generation",
+                "row_order_sweep_generation",
+            )
+        )
+        and len(positions) >= 3
+        and all(math.isfinite(value) for value in positions)
+        and all(right > left for left, right in zip(positions, positions[1:]))
+        and result_positions == positions
+        and isinstance(row_keys, list)
+        and len(row_keys) == len(positions)
+        and all(
+            isinstance(value, int) and not isinstance(value, bool)
+            for value in row_keys
+        )
+        and len(set(row_keys)) == len(row_keys)
+        and identity.get("result_row_keys") == row_keys
+        and frame in {"global_xyz", "local_xyz"}
+        and identity.get("result_force_frame") == frame
+        and unit in {"N", "kN"}
+        and identity.get("result_force_unit") == unit
+        and len(force_rows) == len(positions)
+        and all(
+            len(row) == 3 and all(math.isfinite(value) for value in row)
+            for row in force_rows
+        )
+        and result_force_rows == force_rows
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("result_position_force_table_sha256", "")).lower()
+        == digest
+    )
+
+
+def _mao_case_result_matches_generation(run: dict) -> bool:
+    identity = run.get(
+        "mao_case_model_version_calculation_revision_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    case_generation = str(identity.get("case_generation", ""))
+    model_digest = str(identity.get("case_model_sha256", "")).lower()
+    version = str(identity.get("product_version", "")).strip()
+    revision = str(identity.get("calculation_revision", "")).strip()
+    table_digest = str(identity.get("mao_case_table_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(case_generation)
+        and all(
+            identity.get(key) == case_generation
+            for key in (
+                "model_case_generation",
+                "product_version_case_generation",
+                "calculation_revision_case_generation",
+                "completion_case_generation",
+            )
+        )
+        and re.fullmatch(r"[0-9a-f]{64}", model_digest) is not None
+        and str(identity.get("result_case_model_sha256", "")).lower()
+        == model_digest
+        and re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", version) is not None
+        and identity.get("result_product_version") == version
+        and bool(revision)
+        and identity.get("result_calculation_revision") == revision
+        and identity.get("result_complete") is True
+        and identity.get("parsed_result_complete") is True
+        and re.fullmatch(r"[0-9a-f]{64}", table_digest) is not None
+        and str(identity.get("parsed_mao_case_table_sha256", "")).lower()
+        == table_digest
+    )
+
+
+def _mesh_result_matches_entity_map_generation(run: dict) -> bool:
+    identity = run.get(
+        "mesh_result_entity_count_material_map_solve_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    solve_generation = str(identity.get("solve_generation", ""))
+    counts = identity.get("entity_counts")
+    material_map = identity.get("material_region_map")
+    frame = str(identity.get("coordinate_frame", "")).strip()
+    mesh_digest = str(identity.get("mesh_sha256", "")).lower()
+    result_digest = str(identity.get("result_table_sha256", "")).lower()
+    counts_ok = (
+        isinstance(counts, dict)
+        and set(counts) == {"nodes", "elements", "regions"}
+        and all(
+            isinstance(value, int) and not isinstance(value, bool) and value > 0
+            for value in counts.values()
+        )
+    )
+    map_ok = (
+        isinstance(material_map, list)
+        and bool(material_map)
+        and all(
+            isinstance(row, list)
+            and len(row) == 2
+            and all(
+                isinstance(value, int)
+                and not isinstance(value, bool)
+                and value > 0
+                for value in row
+            )
+            for row in material_map
+        )
+        and len({row[0] for row in material_map}) == len(material_map)
+    )
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(solve_generation)
+        and all(
+            identity.get(key) == solve_generation
+            for key in (
+                "mesh_entity_solve_generation",
+                "result_entity_solve_generation",
+                "material_map_solve_generation",
+                "coordinate_frame_solve_generation",
+            )
+        )
+        and counts_ok
+        and identity.get("result_entity_counts") == counts
+        and map_ok
+        and identity.get("result_material_region_map") == material_map
+        and frame in {"global_xyz", "local_xyz", "rotor_dq"}
+        and identity.get("result_coordinate_frame") == frame
+        and re.fullmatch(r"[0-9a-f]{64}", mesh_digest) is not None
+        and str(identity.get("result_mesh_sha256", "")).lower() == mesh_digest
+        and re.fullmatch(r"[0-9a-f]{64}", result_digest) is not None
+        and str(identity.get("parsed_result_table_sha256", "")).lower()
+        == result_digest
+    )
+
+
+def _force_method_profile_matches_generation(run: dict) -> bool:
+    identity = run.get(
+        "force_method_profile_selection_surface_nodal_frame_result_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    generation = str(identity.get("force_profile_generation", ""))
+    method = str(identity.get("force_method", "")).strip()
+    selection_ids = identity.get("selection_scope_ids")
+    surface_ids = identity.get("surface_ids")
+    nodal_ids = identity.get("nodal_ids")
+    frame = str(identity.get("component_frame", "")).strip()
+    try:
+        force = [float(item) for item in identity.get("force_vector_n", [])]
+        result_force = [
+            float(item) for item in identity.get("result_force_vector_n", [])
+        ]
+    except (TypeError, ValueError):
+        return False
+    digest = str(identity.get("force_profile_sha256", "")).lower()
+
+    def positive_unique_ids(value: object) -> bool:
+        return (
+            isinstance(value, list)
+            and bool(value)
+            and all(
+                isinstance(item, int) and not isinstance(item, bool) and item > 0
+                for item in value
+            )
+            and len(set(value)) == len(value)
+        )
+
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(generation)
+        and all(
+            identity.get(key) == generation
+            for key in (
+                "method_force_profile_generation",
+                "selection_force_profile_generation",
+                "surface_force_profile_generation",
+                "nodal_force_profile_generation",
+                "frame_force_profile_generation",
+                "result_force_profile_generation",
+            )
+        )
+        and method in {"virtual_work", "maxwell_stress", "nodal_force"}
+        and identity.get("result_force_method") == method
+        and positive_unique_ids(selection_ids)
+        and identity.get("result_selection_scope_ids") == selection_ids
+        and positive_unique_ids(surface_ids)
+        and identity.get("result_surface_ids") == surface_ids
+        and positive_unique_ids(nodal_ids)
+        and identity.get("result_nodal_ids") == nodal_ids
+        and frame in {"global_xyz", "local_xyz", "rotor_dq"}
+        and identity.get("result_component_frame") == frame
+        and len(force) == 3
+        and all(math.isfinite(item) for item in force)
+        and result_force == force
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("result_force_profile_sha256", "")).lower()
+        == digest
+    )
+
+
+def _headless_result_finalization_matches_generation(run: dict) -> bool:
+    identity = run.get(
+        "headless_completion_dialog_exit_lock_log_final_artifact_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    generation = str(identity.get("headless_generation", ""))
+    marker = str(identity.get("completion_log_marker", "")).strip()
+    digest = str(identity.get("final_artifact_sha256", "")).lower()
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(generation)
+        and all(
+            identity.get(key) == generation
+            for key in (
+                "dialog_headless_generation",
+                "process_exit_headless_generation",
+                "result_lock_headless_generation",
+                "completion_log_headless_generation",
+                "final_artifact_headless_generation",
+            )
+        )
+        and identity.get("headless") is True
+        and identity.get("modal_completion_dialog_shown") is False
+        and identity.get("process_exited") is True
+        and identity.get("process_exit_code") == 0
+        and identity.get("result_lock_present") is False
+        and bool(marker)
+        and identity.get("parsed_completion_log_marker") == marker
+        and identity.get("final_artifact_exists") is True
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("accepted_final_artifact_sha256", "")).lower()
+        == digest
+        and identity.get("owned_process_count_after") == 0
+    )
+
+
+def _result_manifest_matches_generation(run: dict) -> bool:
+    identity = run.get(
+        "result_manifest_component_column_unit_row_job_model_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    generation = str(identity.get("result_generation", ""))
+    frame = str(identity.get("component_frame", ""))
+    columns = identity.get("column_names")
+    units = identity.get("column_units")
+    row_ids = identity.get("row_ids")
+    model_digest = str(identity.get("model_sha256", "")).lower()
+    manifest_digest = str(identity.get("result_manifest_sha256", "")).lower()
+    columns_ok = (
+        isinstance(columns, list)
+        and len(columns) >= 2
+        and columns[0] == "row_id"
+        and all(isinstance(item, str) and bool(item) for item in columns)
+        and len(set(columns)) == len(columns)
+    )
+    units_ok = (
+        isinstance(units, list)
+        and columns_ok
+        and len(units) == len(columns)
+        and all(unit in {"1", "N", "N/m", "N m"} for unit in units)
+        and units[0] == "1"
+    )
+    rows_ok = (
+        isinstance(row_ids, list)
+        and bool(row_ids)
+        and all(
+            isinstance(item, int) and not isinstance(item, bool) and item >= 0
+            for item in row_ids
+        )
+        and row_ids == sorted(set(row_ids))
+    )
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(generation)
+        and all(
+            identity.get(key) == generation
+            for key in (
+                "component_result_generation",
+                "column_result_generation",
+                "unit_result_generation",
+                "row_result_generation",
+                "model_result_generation",
+                "manifest_result_generation",
+            )
+        )
+        and frame in {"global_xyz", "local_xyz", "rotor_dq"}
+        and identity.get("result_component_frame") == frame
+        and columns_ok
+        and identity.get("parsed_column_names") == columns
+        and units_ok
+        and identity.get("parsed_column_units") == units
+        and rows_ok
+        and identity.get("parsed_row_ids") == row_ids
+        and re.fullmatch(r"[0-9a-f]{64}", model_digest) is not None
+        and str(identity.get("result_model_sha256", "")).lower() == model_digest
+        and re.fullmatch(r"[0-9a-f]{64}", manifest_digest) is not None
+        and str(identity.get("parsed_result_manifest_sha256", "")).lower()
+        == manifest_digest
+    )
+
+
+def _public_artifact_manifest_is_bounded(run: dict) -> bool:
+    identity = run.get(
+        "public_artifact_root_schema_observable_allowlist_redaction_generation_identity"
+    )
+    if identity is None:
+        return True
+    if not isinstance(identity, dict):
+        return False
+    artifacts = run.get("output_artifacts")
+    mao = artifacts.get(".mao") if isinstance(artifacts, dict) else {}
+    terminal = mao.get("terminal_record") if isinstance(mao, dict) else {}
+    terminal = terminal if isinstance(terminal, dict) else {}
+    job_generation = str(identity.get("job_generation", ""))
+    generation = str(identity.get("manifest_generation", ""))
+    relative_path = str(identity.get("relative_artifact_path", ""))
+    allowlist = identity.get("observable_allowlist")
+    returned = identity.get("returned_observable_keys")
+    redacted = identity.get("redacted_field_names")
+    digest = str(identity.get("public_manifest_sha256", "")).lower()
+    known_observables = {"force_vector_n", "torque_n_m", "demag_margin_ratio"}
+    allowlist_ok = (
+        isinstance(allowlist, list)
+        and bool(allowlist)
+        and all(isinstance(item, str) and item in known_observables for item in allowlist)
+        and len(set(allowlist)) == len(allowlist)
+    )
+    returned_ok = (
+        isinstance(returned, list)
+        and allowlist_ok
+        and all(isinstance(item, str) and item in allowlist for item in returned)
+        and len(set(returned)) == len(returned)
+    )
+    redacted_ok = (
+        isinstance(redacted, list)
+        and {"api_token", "license_key", "local_path"}.issubset(set(redacted))
+        and identity.get("result_redacted_field_names") == redacted
+    )
+    path_ok = (
+        bool(relative_path)
+        and not relative_path.startswith(("/", "\\"))
+        and ":" not in relative_path
+        and "\\" not in relative_path
+        and ".." not in relative_path.split("/")
+        and relative_path.endswith(".json")
+    )
+    return (
+        bool(job_generation)
+        and terminal.get("job_generation") == job_generation
+        and identity.get("result_job_generation") == job_generation
+        and bool(generation)
+        and all(
+            identity.get(key) == generation
+            for key in (
+                "root_manifest_generation",
+                "schema_manifest_generation",
+                "allowlist_manifest_generation",
+                "redaction_manifest_generation",
+                "result_manifest_generation",
+            )
+        )
+        and identity.get("artifact_root_id") == "public_package_artifacts"
+        and identity.get("result_artifact_root_id")
+        == identity.get("artifact_root_id")
+        and path_ok
+        and identity.get("result_relative_artifact_path") == relative_path
+        and identity.get("public_schema") == "elf-public-result-manifest/v1"
+        and identity.get("result_public_schema") == identity.get("public_schema")
+        and allowlist_ok
+        and returned_ok
+        and redacted_ok
+        and identity.get("redaction_applied") is True
+        and identity.get("sensitive_fields_present") == []
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and str(identity.get("result_public_manifest_sha256", "")).lower()
+        == digest
+    )
+
+
+def _source_manifest_complete(source_files: object) -> bool:
+    if not isinstance(source_files, list) or len(source_files) != 6:
+        return False
+    names: set[str] = set()
+    for row in source_files:
+        if not isinstance(row, dict):
+            return False
+        name = str(row.get("name", ""))
+        digest = str(row.get("sha256", ""))
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            return False
+        names.add(name)
+    return names == _EXPECTED_SOURCE_NAMES
