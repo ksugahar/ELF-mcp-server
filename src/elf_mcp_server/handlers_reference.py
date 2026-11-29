@@ -5,7 +5,15 @@ from .guards import MaxChars, TopK
 from .runtime import mcp
 from .help_access import get_help_file
 from .sample_decks import route_sample_decks, format_sample_deck_routes
-from .recipes import list_recipes, search_recipes, get_recipe, format_recipe_index, format_search_results, format_recipe, plan_workflow
+from .recipes import (
+    list_recipes,
+    search_recipes,
+    get_recipe,
+    format_recipe_index,
+    format_search_results,
+    format_recipe,
+    plan_workflow,
+)
 from .wiki_access import list_wiki_pages, search_wiki, get_wiki_page
 from .python_access import list_python_files, search_python, get_python_file
 

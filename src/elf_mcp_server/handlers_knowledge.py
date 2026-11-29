@@ -7,7 +7,44 @@ from .elf_knowledge import get_elf_documentation
 from .help_access import list_help_files, search_help
 from .examples_access import list_examples, search_examples, get_example
 from .example_playbook import build_example_cards, format_example_cards
-from .sample_decks import list_sample_decks, search_sample_decks, get_sample_deck, route_sample_decks, build_sample_deck_cards, build_representative_cards, build_team28_cards, build_cross_validation_summary, build_duplicate_audit, build_local_simulation_handoff, build_mcp_readiness, build_motor_hybrid_router, build_motor_mmm_quick_check, build_motor_readiness, build_quality_summary, build_observable_contract_summary, build_physical_quantity_summary, build_validation_matrix, build_validation_summary, format_public_promotion, format_sample_deck_cards, format_cross_validation_summary, format_duplicate_audit, format_local_simulation_handoff, format_mcp_readiness, format_motor_hybrid_router, format_motor_mmm_quick_check, format_motor_readiness, format_observable_contract_summary, format_validation_matrix, format_representative_cards, format_sample_deck_routes, format_team28_cards, format_quality_summary, format_physical_quantity_summary, format_validation_summary
+from .sample_decks import (
+    list_sample_decks,
+    search_sample_decks,
+    get_sample_deck,
+    route_sample_decks,
+    build_sample_deck_cards,
+    build_representative_cards,
+    build_team28_cards,
+    build_cross_validation_summary,
+    build_duplicate_audit,
+    build_local_simulation_handoff,
+    build_mcp_readiness,
+    build_motor_hybrid_router,
+    build_motor_mmm_quick_check,
+    build_motor_readiness,
+    build_quality_summary,
+    build_observable_contract_summary,
+    build_physical_quantity_summary,
+    build_validation_matrix,
+    build_validation_summary,
+    format_public_promotion,
+    format_sample_deck_cards,
+    format_cross_validation_summary,
+    format_duplicate_audit,
+    format_local_simulation_handoff,
+    format_mcp_readiness,
+    format_motor_hybrid_router,
+    format_motor_mmm_quick_check,
+    format_motor_readiness,
+    format_observable_contract_summary,
+    format_validation_matrix,
+    format_representative_cards,
+    format_sample_deck_routes,
+    format_team28_cards,
+    format_quality_summary,
+    format_physical_quantity_summary,
+    format_validation_summary,
+)
 from .python_interface_design import build_python_interface_design, format_python_interface_design
 from .python_api_manual import build_python_api_manual, format_python_api_manual
 

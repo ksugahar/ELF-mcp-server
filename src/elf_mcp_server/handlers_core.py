@@ -1,7 +1,18 @@
 """Overview, product execution, catalog, search, read and contract-gate tools."""
 
 from typing import Literal
-from .guards import MaxChars, LocalDirectoryPath, OptionalProductHome, PageOffset, PageSize, ProductCaseName, ProductRecordWidth, ProductTimeout, TopK, page
+from .guards import (
+    MaxChars,
+    LocalDirectoryPath,
+    OptionalProductHome,
+    PageOffset,
+    PageSize,
+    ProductCaseName,
+    ProductRecordWidth,
+    ProductTimeout,
+    TopK,
+    page,
+)
 from .learning_quality import build_balanced_learning_profile
 from .mcp_contract import build_runtime_contract, get_client_connection_state
 from .models import GateResponse, PageResponse, ReadResponse, SearchHit, SearchResponse
