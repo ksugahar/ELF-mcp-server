@@ -24,7 +24,7 @@ stable Resources without depending on another server.
 |---|---|
 | process entry point | `server.py` |
 | runtime construction and instructions | `runtime.py` |
-| public tool handlers | `handlers.py` |
+| public tool handlers | `handlers.py` (registration order, entry point) and `handlers_*.py` tool groups |
 | explicit safety definitions | `tool_definitions.py` |
 | semantic protocol models | `models.py` |
 | static guidance | `mcp_resources.py` |
