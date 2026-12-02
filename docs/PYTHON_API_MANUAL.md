@@ -6,8 +6,9 @@
 ## Policy
 - Product-side Python is reference material, not a required dependency.
 - The vendor DLL boundary is immutable product territory.
+- Calls written as elf_case_check("<case_id>", {...}) go through the consolidated elf_case_check tool; elf_case_list() lists the case IDs. The older per-case tool names stay callable unless ELF_MCP_LEGACY_TOOLS=0 hides them.
 - The public facade may add typed schemas, deck builders, validators, routers, and result contracts.
-- The public MCP server may execute an installed MAGIC/ELFIN DLL through a fixed isolated Python ctypes workflow; it does not bundle DLLs or publish raw product-run outputs.
+- The public MCP server may execute an installed product DLL through its fixed Python ctypes workflow; it never bundles DLLs or publishes raw product-run outputs.
 
 ## Objects
 - `MotorSpec`: Describe a motor before choosing a deck or run backend.
@@ -101,13 +102,13 @@
    reason: Normalize spec intake fields, topology choices, and GUI-free user experience policy.
 4. `elf_python_api_schema("<motor_type>")`
    reason: Get the MotorSpec template and enum vocabulary.
-5. `elf_python_motor_topology_parameter_plan(motor_type="<motor_type>", rotor_topology="<rotor_topology>")`
+5. `elf_case_check("topology_parameter_plan", {"motor_type": "<motor_type>", "rotor_topology": "<rotor_topology>"})`
    reason: Choose topology-specific geometry variables, ranges, and region labels.
-6. `elf_python_motor_winding_layout_plan(stator_slots=48, pole_pairs=4)`
+6. `elf_case_check("winding_layout_plan", {"stator_slots": 48, "pole_pairs": 4})`
    reason: Make q, coil pitch, phase-belt assignment, and winding-factor proxy explicit.
-7. `elf_python_motor_design_plan("<user motor goal>")`
+7. `elf_case_check("design_plan", {"goal": "<user motor goal>"})`
    reason: Choose design variables, objectives, studies, observables, and validation gates.
-8. `elf_python_meg_generation_plan("<geometry goal>", dimension="2d|3d|auto")`
+8. `elf_case_check("meg_generation_plan", {"goal": "<geometry goal>", "dimension": "2d|3d|auto"})`
    reason: Choose Cubit, Netgen 2D, or constrained LLM 2D template path.
 9. `elf_python_2d_motor_template("<motor_type>")`
    reason: Only for simple 2D drafting before deterministic remeshing.
@@ -115,43 +116,43 @@
    reason: Verify SOL/output markers before handing off to a local runner.
 11. `elf_python_motor_sweep_matrix(motor_type="<motor_type>", objective="<objective>", budget=9)`
    reason: Create explicit DOE rows for local runs and ranking.
-12. `elf_python_motor_dq_axis_map_plan(motor_type="<motor_type>")`
+12. `elf_case_check("dq_axis_map_plan", {"motor_type": "<motor_type>"})`
    reason: Create Id/Iq points and split PM torque from reluctance torque.
-13. `elf_python_motor_mtpa_search_plan(motor_type="<motor_type>")`
+13. `elf_case_check("mtpa_search_plan", {"motor_type": "<motor_type>"})`
    reason: Scan current angle for torque per amp before local RunResult confirmation.
-14. `elf_python_reluctance_motor_design_plan(motor_type="synrm")`
+14. `elf_case_check("reluctance_motor_design_plan", {"motor_type": "synrm"})`
    reason: Use for SynRM/SRM saliency, Ld/Lq extraction, and reluctance torque planning.
-15. `elf_python_motor_demag_margin_plan(motor_type="<motor_type>", temperature_c=120)`
+15. `elf_case_check("demag_margin_plan", {"motor_type": "<motor_type>", "temperature_c": 120})`
    reason: Screen PM hot-Br and negative-Id demagnetization risk before field-weakening claims.
-16. `elf_python_motor_efficiency_map_plan(motor_type="<motor_type>")`
+16. `elf_case_check("efficiency_map_plan", {"motor_type": "<motor_type>"})`
    reason: Create torque/speed operating points, feasibility labels, loss terms, and eta-grid outputs.
 16a. `elf_python_motor_operating_point_run_queue(motor_type="<motor_type>")`
    reason: Turn map axes into concrete local-run rows with explicit observables and parser keys.
-16b. `elf_python_motor_inverter_pwm_harmonic_plan(motor_type="<motor_type>", switching_frequency_hz=20000)`
+16b. `elf_case_check("inverter_pwm_harmonic_plan", {"motor_type": "<motor_type>", "switching_frequency_hz": 20000})`
    reason: Add inverter/PWM sideband rows for AC loss, magnet loss, ripple, and NVH screening.
-16c. `elf_python_motor_saturation_inductance_map_plan(motor_type="<motor_type>")`
+16c. `elf_case_check("saturation_inductance_map_plan", {"motor_type": "<motor_type>"})`
    reason: Track Ld/Lq and torque over current amplitude and current angle before high-current claims.
 17. `elf_python_motor_loss_model_contract(motor_type="<motor_type>")`
    reason: Separate copper, iron, magnet, rotor, mechanical, and inverter loss assumptions.
 18. `elf_python_motor_torque_speed_envelope(motor_type="<motor_type>")`
    reason: Clip map points by constant-torque and field-weakening limits.
-19. `elf_python_motor_drive_cycle_plan(target_market="robot_drone")`
+19. `elf_case_check("drive_cycle_plan", {"target_market": "robot_drone"})`
    reason: Convert duty points into weighted map, loss, thermal, NVH, and stress decisions.
-20. `elf_python_motor_voltage_field_weakening_plan(motor_type="<motor_type>", dc_bus_v=48)`
+20. `elf_case_check("voltage_field_weakening_plan", {"motor_type": "<motor_type>", "dc_bus_v": 48})`
    reason: Screen voltage margin, high-speed field weakening, and negative-Id demand.
-21. `elf_python_motor_cogging_ripple_plan(stator_slots=48, pole_pairs=4)`
+21. `elf_case_check("cogging_ripple_plan", {"stator_slots": 48, "pole_pairs": 4})`
    reason: Separate cogging torque, loaded ripple, harmonic orders, and mitigation variables.
-22. `elf_python_motor_airgap_harmonics_nvh_plan(stator_slots=48, pole_pairs=4)`
+22. `elf_case_check("airgap_harmonics_nvh_plan", {"stator_slots": 48, "pole_pairs": 4})`
    reason: Route air-gap force orders into NGSolve NVH validation.
-23. `elf_python_motor_thermal_network_plan(total_loss_w=25)`
+23. `elf_case_check("thermal_network_plan", {"total_loss_w": 25})`
    reason: Create reduced thermal screening before full NGSolve thermal validation.
-24. `elf_python_motor_manufacturing_tolerance_plan(motor_type="<motor_type>", airgap_mm=0.8)`
+24. `elf_case_check("manufacturing_tolerance_plan", {"motor_type": "<motor_type>", "airgap_mm": 0.8})`
    reason: Attach tolerance variables and robustness DOE rows.
-25. `elf_python_motor_material_variation_plan(motor_type="<motor_type>", focus="all")`
+25. `elf_case_check("material_variation_plan", {"motor_type": "<motor_type>", "focus": "all"})`
    reason: Plan magnet, steel, and conductor sensitivity sweeps.
-26. `elf_python_motor_optimization_study_plan(motor_type="<motor_type>", objective="cycle_efficiency", budget=48)`
+26. `elf_case_check("optimization_study_plan", {"motor_type": "<motor_type>", "objective": "cycle_efficiency", "budget": 48})`
    reason: Rank candidates with explicit variables, constraints, outputs, and validation promotion.
-27. `elf_python_induction_slip_sweep_plan(pole_pairs=2, supply_frequency_hz=50)`
+27. `elf_case_check("induction_slip_sweep_plan", {"pole_pairs": 2, "supply_frequency_hz": 50})`
    reason: Use when the motor type is induction and slip must be explicit.
 28. `elf_python_run_contract("<goal>", motor_type="<motor_type>", source_public_deck_path="<public .mai>")`
    reason: Prepare a backend-neutral RunRequest contract.
@@ -175,7 +176,7 @@
    reason: Bundle specs, design plan, routing, deliverables, required NGSolve NVH/thermal/stress, and prototype handoff.
 33. `elf_python_motor_feasibility_study("<goal>", production_intent="prototype_small_lot")`
    reason: Review what MCP can and cannot claim before prototype or small-lot work.
-34. `elf_python_ngsolve_validation_plan("<goal>", lanes="all")`
+34. `elf_case_check("ngsolve_validation_plan", {"goal": "<goal>", "lanes": "all"})`
    reason: Build required NGSolve thermal/NVH/stress validation jobs from specs and parsed observables.
 35. `elf_python_ngsolve_validation_script("<goal>", lane="all")`
    reason: Generate a runnable NGSolve Python validation script for open multiphysics checks.
@@ -183,7 +184,7 @@
    reason: Attach PASS/WARN/FAIL labels from open multiphysics validation.
 37. `elf_python_motor_drawing_bom_handoff(motor_type="<motor_type>", validation_label="<label>")`
    reason: Prepare drawing views, key dimensions, BOM, and validation attachments.
-37a. `elf_python_motor_rotor_stress_retention_plan(motor_type="<motor_type>", max_speed_rpm=12000)`
+37a. `elf_case_check("rotor_stress_retention_plan", {"motor_type": "<motor_type>", "max_speed_rpm": 12000})`
    reason: Screen high-speed rotor stress and retention before prototype release.
 37b. `elf_python_motor_validation_scorecard(run_result_payload="<result>", ngsolve_result_payload="<NGSolve JSON>")`
    reason: Combine result parsing, open validation lanes, loss separation, and handoff labels into one promotion decision.
@@ -198,7 +199,8 @@
 - AC or eddy-current loss proxies should map to OHM2, FREQ, or SOL MOMC markers.
 
 ## MEG Generation Rules
-- Use Cubit mesh export for 3D, CAD-like, curved, or high-order geometry.
+- Use IEmesh as the standard ELF route: compile a .mei script with elf_iemesh_compile.
+- Cubit mesh export is supported via cubit_to_meg for existing first-order Cubit meshes.
 - Use Netgen 2D for deterministic motor cross-sections and polygonal regions.
 - Use constrained LLM 2D templates only as drafts before deterministic remeshing.
 - A .meg path is not publish-quality until geometry lint, .mai/.meg pairing, observable lint, and physics checks pass.
@@ -223,29 +225,29 @@
 - `elf_motor_hybrid_router("SPM motor back EMF sweep")`
 - `elf_python_motor_market_brief(target_market="robot_drone", motor_type="spm", rotor_topology="outer_rotor")`
 - `elf_python_api_schema("spm")`
-- `elf_python_motor_topology_parameter_plan(motor_type="spm", rotor_topology="outer_rotor")`
-- `elf_python_motor_winding_layout_plan(stator_slots=48, pole_pairs=4)`
-- `elf_python_motor_design_plan("SPM motor back EMF sweep", motor_type="spm", objective="back_emf_target")`
-- `elf_python_meg_generation_plan("2D SPM motor cross-section", dimension="2d")`
+- `elf_case_check("topology_parameter_plan", {"motor_type": "spm", "rotor_topology": "outer_rotor"})`
+- `elf_case_check("winding_layout_plan", {"stator_slots": 48, "pole_pairs": 4})`
+- `elf_case_check("design_plan", {"goal": "SPM motor back EMF sweep", "motor_type": "spm", "objective": "back_emf_target"})`
+- `elf_case_check("meg_generation_plan", {"goal": "2D SPM motor cross-section", "dimension": "2d"})`
 - `elf_python_deck_lint(mai_path="application/motor/pm_cosine_pickup_72/pm001/pm001.mai", requested_observables="flux_linkage,back_emf_constant")`
 - `elf_python_motor_sweep_matrix(motor_type="spm", objective="back_emf_target", budget=9)`
-- `elf_python_motor_dq_axis_map_plan(motor_type="spm")`
-- `elf_python_motor_mtpa_search_plan(motor_type="spm")`
-- `elf_python_motor_demag_margin_plan(motor_type="spm", temperature_c=120)`
-- `elf_python_motor_efficiency_map_plan(motor_type="spm", torque_points=5, speed_points=6)`
+- `elf_case_check("dq_axis_map_plan", {"motor_type": "spm"})`
+- `elf_case_check("mtpa_search_plan", {"motor_type": "spm"})`
+- `elf_case_check("demag_margin_plan", {"motor_type": "spm", "temperature_c": 120})`
+- `elf_case_check("efficiency_map_plan", {"motor_type": "spm", "torque_points": 5, "speed_points": 6})`
 - `elf_python_motor_operating_point_run_queue(motor_type="spm", torque_points=5, speed_points=6)`
-- `elf_python_motor_inverter_pwm_harmonic_plan(motor_type="spm", switching_frequency_hz=20000)`
-- `elf_python_motor_saturation_inductance_map_plan(motor_type="spm")`
+- `elf_case_check("inverter_pwm_harmonic_plan", {"motor_type": "spm", "switching_frequency_hz": 20000})`
+- `elf_case_check("saturation_inductance_map_plan", {"motor_type": "spm"})`
 - `elf_python_motor_loss_model_contract(motor_type="spm")`
 - `elf_python_motor_torque_speed_envelope(motor_type="spm")`
-- `elf_python_motor_drive_cycle_plan(target_market="robot_drone")`
-- `elf_python_motor_voltage_field_weakening_plan(motor_type="spm", dc_bus_v=48)`
-- `elf_python_motor_cogging_ripple_plan(motor_type="spm", stator_slots=48, pole_pairs=4)`
-- `elf_python_motor_airgap_harmonics_nvh_plan(motor_type="spm", stator_slots=48, pole_pairs=4)`
-- `elf_python_motor_thermal_network_plan(total_loss_w=25)`
-- `elf_python_motor_manufacturing_tolerance_plan(motor_type="spm", airgap_mm=0.8)`
-- `elf_python_motor_material_variation_plan(motor_type="spm", focus="magnet")`
-- `elf_python_motor_optimization_study_plan(motor_type="spm", objective="cycle_efficiency", budget=48)`
+- `elf_case_check("drive_cycle_plan", {"target_market": "robot_drone"})`
+- `elf_case_check("voltage_field_weakening_plan", {"motor_type": "spm", "dc_bus_v": 48})`
+- `elf_case_check("cogging_ripple_plan", {"motor_type": "spm", "stator_slots": 48, "pole_pairs": 4})`
+- `elf_case_check("airgap_harmonics_nvh_plan", {"motor_type": "spm", "stator_slots": 48, "pole_pairs": 4})`
+- `elf_case_check("thermal_network_plan", {"total_loss_w": 25})`
+- `elf_case_check("manufacturing_tolerance_plan", {"motor_type": "spm", "airgap_mm": 0.8})`
+- `elf_case_check("material_variation_plan", {"motor_type": "spm", "focus": "magnet"})`
+- `elf_case_check("optimization_study_plan", {"motor_type": "spm", "objective": "cycle_efficiency", "budget": 48})`
 - `elf_python_run_contract("SPM motor back EMF sweep", motor_type="spm", source_public_deck_path="application/motor/pm_cosine_pickup_72/pm001/pm001.mai")`
 - `elf_product_detect()`
 - `elf_product_case_check(case_directory="<work-copy>", case_name="<case>", solver="MAGIC", workflow="mome_fiel")`
@@ -259,64 +261,64 @@
 - `elf_python_motor_feasibility_study("outer-rotor drone SPM motor", production_intent="prototype_small_lot")`
 - `elf_python_motor_ngsolve_result_crosscheck(run_result_payload="{...}", ngsolve_result_payload="{...}")`
 - `elf_python_motor_drawing_bom_handoff(motor_type="spm", rotor_topology="outer_rotor", validation_label="crosscheck_pass")`
-- `elf_python_motor_rotor_stress_retention_plan(motor_type="spm", max_speed_rpm=12000)`
+- `elf_case_check("rotor_stress_retention_plan", {"motor_type": "spm", "max_speed_rpm": 12000})`
 - `elf_python_motor_validation_scorecard(run_result_payload="{...}", ngsolve_result_payload="{...}")`
 ### IPM torque-angle and Ld/Lq
 - `elf_motor_hybrid_router("IPM torque angle and Ld Lq")`
 - `elf_python_api_schema("ipm")`
-- `elf_python_motor_topology_parameter_plan(motor_type="ipm", rotor_topology="inner_rotor")`
-- `elf_python_motor_winding_layout_plan(stator_slots=48, pole_pairs=4)`
-- `elf_python_motor_design_plan("IPM torque angle and Ld Lq", motor_type="ipm")`
-- `elf_python_motor_dq_axis_map_plan(motor_type="ipm", id_points=5, iq_points=5)`
-- `elf_python_motor_saturation_inductance_map_plan(motor_type="ipm", current_points=5, angle_points=7)`
-- `elf_python_motor_mtpa_search_plan(motor_type="ipm")`
-- `elf_python_motor_demag_margin_plan(motor_type="ipm", temperature_c=140)`
-- `elf_python_motor_voltage_field_weakening_plan(motor_type="ipm", dc_bus_v=48)`
-- `elf_python_motor_cogging_ripple_plan(motor_type="ipm", stator_slots=48, pole_pairs=4)`
+- `elf_case_check("topology_parameter_plan", {"motor_type": "ipm", "rotor_topology": "inner_rotor"})`
+- `elf_case_check("winding_layout_plan", {"stator_slots": 48, "pole_pairs": 4})`
+- `elf_case_check("design_plan", {"goal": "IPM torque angle and Ld Lq", "motor_type": "ipm"})`
+- `elf_case_check("dq_axis_map_plan", {"motor_type": "ipm", "id_points": 5, "iq_points": 5})`
+- `elf_case_check("saturation_inductance_map_plan", {"motor_type": "ipm", "current_points": 5, "angle_points": 7})`
+- `elf_case_check("mtpa_search_plan", {"motor_type": "ipm"})`
+- `elf_case_check("demag_margin_plan", {"motor_type": "ipm", "temperature_c": 140})`
+- `elf_case_check("voltage_field_weakening_plan", {"motor_type": "ipm", "dc_bus_v": 48})`
+- `elf_case_check("cogging_ripple_plan", {"motor_type": "ipm", "stator_slots": 48, "pole_pairs": 4})`
 - `elf_python_deck_lint(mai_path="application/motor/ipm_interior_pm_10/ipm001/ipm001.mai", requested_observables="flux_linkage,torque,ld_lq")`
 - `elf_python_motor_sweep_matrix(motor_type="ipm", objective="torque_density", budget=9)`
-- `elf_python_motor_optimization_study_plan(motor_type="ipm", objective="torque_density", budget=36)`
+- `elf_case_check("optimization_study_plan", {"motor_type": "ipm", "objective": "torque_density", "budget": 36})`
 - `elf_python_motor_optimization_loop(motor_type="ipm", objective="torque_density", result_payloads_json="[...local parsed results...]")`
 - `elf_python_run_contract("IPM torque angle and Ld Lq", motor_type="ipm")`
 - `elf_python_motor_observable_contract(motor_type="ipm", study="dq_inductance")`
 ### SynRM reluctance torque and dq axes
 - `elf_motor_hybrid_router("SynRM reluctance torque Ld Lq MTPA")`
-- `elf_python_motor_topology_parameter_plan(motor_type="synrm", rotor_topology="flux_barrier")`
-- `elf_python_motor_winding_layout_plan(stator_slots=36, pole_pairs=2)`
-- `elf_python_reluctance_motor_design_plan(motor_type="synrm", pole_pairs=2, stator_slots=36)`
-- `elf_python_motor_dq_axis_map_plan(motor_type="synrm")`
-- `elf_python_motor_mtpa_search_plan(motor_type="synrm", angle_min_deg=0, angle_max_deg=90)`
-- `elf_python_motor_cogging_ripple_plan(motor_type="synrm", stator_slots=36, pole_pairs=2)`
-- `elf_python_motor_airgap_harmonics_nvh_plan(motor_type="synrm", stator_slots=36, pole_pairs=2)`
+- `elf_case_check("topology_parameter_plan", {"motor_type": "synrm", "rotor_topology": "flux_barrier"})`
+- `elf_case_check("winding_layout_plan", {"stator_slots": 36, "pole_pairs": 2})`
+- `elf_case_check("reluctance_motor_design_plan", {"motor_type": "synrm", "pole_pairs": 2, "stator_slots": 36})`
+- `elf_case_check("dq_axis_map_plan", {"motor_type": "synrm"})`
+- `elf_case_check("mtpa_search_plan", {"motor_type": "synrm", "angle_min_deg": 0, "angle_max_deg": 90})`
+- `elf_case_check("cogging_ripple_plan", {"motor_type": "synrm", "stator_slots": 36, "pole_pairs": 2})`
+- `elf_case_check("airgap_harmonics_nvh_plan", {"motor_type": "synrm", "stator_slots": 36, "pole_pairs": 2})`
 - `elf_python_motor_observable_contract(motor_type="synrm", study="dq_inductance")`
 ### Induction motor slip and efficiency map
 - `elf_motor_hybrid_router("induction motor slip loss efficiency map")`
-- `elf_python_motor_topology_parameter_plan(motor_type="induction", rotor_topology="squirrel_cage")`
-- `elf_python_motor_winding_layout_plan(stator_slots=36, pole_pairs=2)`
-- `elf_python_motor_design_plan("IM slip loss efficiency map", motor_type="induction", objective="efficiency_map")`
-- `elf_python_induction_slip_sweep_plan(pole_pairs=2, supply_frequency_hz=50, slip_min=0.005, slip_max=0.20)`
+- `elf_case_check("topology_parameter_plan", {"motor_type": "induction", "rotor_topology": "squirrel_cage"})`
+- `elf_case_check("winding_layout_plan", {"stator_slots": 36, "pole_pairs": 2})`
+- `elf_case_check("design_plan", {"goal": "IM slip loss efficiency map", "motor_type": "induction", "objective": "efficiency_map"})`
+- `elf_case_check("induction_slip_sweep_plan", {"pole_pairs": 2, "supply_frequency_hz": 50, "slip_min": 0.005, "slip_max": 0.2})`
 - `elf_python_motor_loss_model_contract(motor_type="induction")`
-- `elf_python_motor_efficiency_map_plan(motor_type="induction")`
+- `elf_case_check("efficiency_map_plan", {"motor_type": "induction"})`
 - `elf_python_motor_operating_point_run_queue(motor_type="induction")`
-- `elf_python_motor_drive_cycle_plan(target_market="industrial_servo")`
-- `elf_python_motor_thermal_network_plan(target_market="industrial_servo", total_loss_w=120)`
-- `elf_python_motor_manufacturing_tolerance_plan(motor_type="induction", airgap_mm=0.6)`
+- `elf_case_check("drive_cycle_plan", {"target_market": "industrial_servo"})`
+- `elf_case_check("thermal_network_plan", {"target_market": "industrial_servo", "total_loss_w": 120})`
+- `elf_case_check("manufacturing_tolerance_plan", {"motor_type": "induction", "airgap_mm": 0.6})`
 - `elf_python_motor_observable_contract(motor_type="induction", study="induction_slip_loss")`
 ### Advanced motor model coverage
-- `elf_python_motor_design_plan("PM-assisted SynRM efficiency map", motor_type="pm_assisted_synrm")`
-- `elf_python_motor_design_plan("six-step BLDC torque ripple", motor_type="bldc")`
-- `elf_python_motor_design_plan("line-start PM pull-in torque", motor_type="line_start_pm")`
-- `elf_python_motor_design_plan("deep-bar induction starting torque", motor_type="deep_bar_induction")`
-- `elf_python_motor_design_plan("flux-switching PM torque ripple", motor_type="flux_switching_pm")`
-- `elf_python_motor_design_plan("Vernier PM low-speed high-torque map", motor_type="vernier_pm")`
-- `elf_python_motor_design_plan("transverse-flux PM 3D module", motor_type="transverse_flux_pm")`
-- `elf_python_motor_design_plan("slotless coreless PM low-cogging motor", motor_type="slotless_pm")`
-- `elf_python_motor_design_plan("claw-pole Lundell field-current sweep", motor_type="claw_pole")`
-- `elf_python_motor_design_plan("commutator universal motor torque and loss", motor_type="commutator_dc")`
-- `elf_python_motor_topology_parameter_plan(motor_type="<advanced_motor_type>")`
+- `elf_case_check("design_plan", {"goal": "PM-assisted SynRM efficiency map", "motor_type": "pm_assisted_synrm"})`
+- `elf_case_check("design_plan", {"goal": "six-step BLDC torque ripple", "motor_type": "bldc"})`
+- `elf_case_check("design_plan", {"goal": "line-start PM pull-in torque", "motor_type": "line_start_pm"})`
+- `elf_case_check("design_plan", {"goal": "deep-bar induction starting torque", "motor_type": "deep_bar_induction"})`
+- `elf_case_check("design_plan", {"goal": "flux-switching PM torque ripple", "motor_type": "flux_switching_pm"})`
+- `elf_case_check("design_plan", {"goal": "Vernier PM low-speed high-torque map", "motor_type": "vernier_pm"})`
+- `elf_case_check("design_plan", {"goal": "transverse-flux PM 3D module", "motor_type": "transverse_flux_pm"})`
+- `elf_case_check("design_plan", {"goal": "slotless coreless PM low-cogging motor", "motor_type": "slotless_pm"})`
+- `elf_case_check("design_plan", {"goal": "claw-pole Lundell field-current sweep", "motor_type": "claw_pole"})`
+- `elf_case_check("design_plan", {"goal": "commutator universal motor torque and loss", "motor_type": "commutator_dc"})`
+- `elf_case_check("topology_parameter_plan", {"motor_type": "<advanced_motor_type>"})`
 - `elf_python_2d_motor_template("<advanced_motor_type>")`
-- `elf_python_motor_optimization_study_plan(motor_type="<advanced_motor_type>", objective="torque_density")`
+- `elf_case_check("optimization_study_plan", {"motor_type": "<advanced_motor_type>", "objective": "torque_density"})`
 ### 3D WPT or shielded application mesh
-- `elf_python_meg_generation_plan("3D WPT shielded coils", dimension="3d")`
+- `elf_case_check("meg_generation_plan", {"goal": "3D WPT shielded coils", "dimension": "3d"})`
 - `elf_local_simulation_handoff("WPT shielded coupling")`
 - `elf_sample_decks_validation_matrix(quantity="wpt")`

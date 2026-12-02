@@ -62,6 +62,8 @@ See [docs/python_usage.md](docs/python_usage.md) (or call `elf_usage("python_cli
 | `elf_python_ngsolve_validation_plan / ngsolve_validation_script` | Executable open multiphysics validation | NGSolve thermal, NVH, and stress script generation |
 | `elf_public_promotion(...)` | Public-safe promotion copy for the 1360-case corpus | Japanese/English drafts |
 
+Gates and plans reached through `elf_case_check("<case_id>", {inputs})` (list them with `elf_case_list()`) also keep their older per-case tool names, for example `elf_python_motor_design_plan` for case `design_plan`. Those names are listed by default; set `ELF_MCP_LEGACY_TOOLS=0` to hide them (83 tools instead of 126) and call the cases only through `elf_case_check`.
+
 Legacy `_*` index/search/get tools remain for compatibility. New clients should
 prefer Resources plus `elf_catalog_page`, `elf_search`, `elf_read`, and
 `elf_contract_gate`, whose input limits and semantic output schemas are explicit.
@@ -163,7 +165,7 @@ The design-agent handoff tools target workflows such as robotics/drone
 outer-rotor or inner-rotor SPM/PMSM: users provide specifications, the agent
 routes ELF/radia/MMM validation, and downstream teams receive drawing/BOM and
 prototype-gate intent without requiring the user to operate analysis software.
-`elf_python_ngsolve_validation_plan()` and
+`elf_case_check("ngsolve_validation_plan")` and
 `elf_python_ngsolve_validation_script()` implement the required open
 multiphysics validation lane: after local electromagnetic observables are
 parsed, the MCP can generate NGSolve jobs/scripts for thermal rise, NVH modal
@@ -309,36 +311,36 @@ public boundary. The most useful calls while authoring ELF/MAGIC inputs are:
   to dry-run check a public `.mai` deck before local execution
 - `elf_python_run_contract("SPM motor back EMF sweep", motor_type="spm")` to
   prepare a user-local backend request contract without calling product code
-- `elf_python_motor_design_plan("IPM torque density and Ld Lq", motor_type="ipm")`
+- `elf_case_check("design_plan", {"goal": "IPM torque density and Ld Lq", "motor_type": "ipm"})`
   to choose design variables, studies, observables, and validation gates
-- `elf_python_motor_design_plan("PM-assisted SynRM efficiency map", motor_type="pm_assisted_synrm")`
+- `elf_case_check("design_plan", {"goal": "PM-assisted SynRM efficiency map", "motor_type": "pm_assisted_synrm"})`
   or `motor_type="bldc"`, `"line_start_pm"`, `"deep_bar_induction"`,
   `"flux_switching_pm"`, `"vernier_pm"`, `"transverse_flux_pm"`,
   `"slotless_pm"`, `"claw_pole"`, or `"commutator_dc"` to start the
   extended motor-model workflows
 - `elf_python_motor_sweep_matrix(motor_type="spm", objective="back_emf_target", budget=9)`
   to create explicit DOE rows for local product runs
-- `elf_python_motor_dq_axis_map_plan(motor_type="ipm")` to create Id/Iq map
+- `elf_case_check("dq_axis_map_plan", {"motor_type": "ipm"})` to create Id/Iq map
   points with PM and reluctance torque terms split out
-- `elf_python_motor_mtpa_search_plan(motor_type="ipm")` to scan current angle
+- `elf_case_check("mtpa_search_plan", {"motor_type": "ipm"})` to scan current angle
   candidates for torque per amp before local RunResult confirmation
-- `elf_python_reluctance_motor_design_plan(motor_type="synrm")` to plan
+- `elf_case_check("reluctance_motor_design_plan", {"motor_type": "synrm"})` to plan
   SynRM/SRM saliency, Ld/Lq extraction, and reluctance torque studies
-- `elf_python_motor_winding_layout_plan(stator_slots=48, pole_pairs=4)` to
+- `elf_case_check("winding_layout_plan", {"stator_slots": 48, "pole_pairs": 4})` to
   create slot/phase assignment, q, coil-pitch, and winding-factor proxy
-- `elf_python_motor_topology_parameter_plan(motor_type="ipm", rotor_topology="inner_rotor")`
+- `elf_case_check("topology_parameter_plan", {"motor_type": "ipm", "rotor_topology": "inner_rotor"})`
   to expose topology-specific geometry variables, ranges, constraints, and
   region labels
-- `elf_python_motor_demag_margin_plan(motor_type="spm", temperature_c=120)` to
+- `elf_case_check("demag_margin_plan", {"motor_type": "spm", "temperature_c": 120})` to
   record PM hot-Br, Hcj, negative-Id screening, required field observables, and
   risk labels
-- `elf_python_motor_voltage_field_weakening_plan(motor_type="ipm", dc_bus_v=48)`
+- `elf_case_check("voltage_field_weakening_plan", {"motor_type": "ipm", "dc_bus_v": 48})`
   to screen voltage margin and high-speed negative-Id demand
-- `elf_python_motor_cogging_ripple_plan(stator_slots=48, pole_pairs=4)` to
+- `elf_case_check("cogging_ripple_plan", {"stator_slots": 48, "pole_pairs": 4})` to
   separate cogging, loaded ripple, harmonic orders, and mitigation variables
-- `elf_python_motor_airgap_harmonics_nvh_plan(stator_slots=48, pole_pairs=4)`
+- `elf_case_check("airgap_harmonics_nvh_plan", {"stator_slots": 48, "pole_pairs": 4})`
   to route slot/pole force orders into NGSolve NVH validation
-- `elf_python_motor_efficiency_map_plan(motor_type="spm")` to create an
+- `elf_case_check("efficiency_map_plan", {"motor_type": "spm"})` to create an
   efficiency-map torque/speed grid, required observables, loss terms, and
   postprocess outputs such as `eta_grid`
 - `elf_python_run_result_parse_path(run_path="<local run directory>")` to
@@ -352,15 +354,15 @@ public boundary. The most useful calls while authoring ELF/MAGIC inputs are:
   iron, magnet, mechanical, rotor, and optional inverter loss assumptions
 - `elf_python_motor_torque_speed_envelope(motor_type="spm")` to clip map points
   by current-limited constant-torque and voltage-limited field-weakening regions
-- `elf_python_motor_drive_cycle_plan(target_market="robot_drone")` to attach
+- `elf_case_check("drive_cycle_plan", {"target_market": "robot_drone"})` to attach
   weighted duty points for cycle efficiency, loss, and multiphysics follow-up
-- `elf_python_motor_thermal_network_plan(total_loss_w=25)` to build a reduced
+- `elf_case_check("thermal_network_plan", {"total_loss_w": 25})` to build a reduced
   thermal screening model before NGSolve thermal validation
-- `elf_python_motor_manufacturing_tolerance_plan(motor_type="spm", airgap_mm=0.8)`
+- `elf_case_check("manufacturing_tolerance_plan", {"motor_type": "spm", "airgap_mm": 0.8})`
   to create tolerance variables and robustness DOE rows
-- `elf_python_motor_material_variation_plan(motor_type="spm", focus="all")` to
+- `elf_case_check("material_variation_plan", {"motor_type": "spm", "focus": "all"})` to
   plan magnet, steel, and conductor sensitivity sweeps
-- `elf_python_motor_optimization_study_plan(motor_type="spm", objective="cycle_efficiency")`
+- `elf_case_check("optimization_study_plan", {"motor_type": "spm", "objective": "cycle_efficiency"})`
   to define variables, constraints, ranking outputs, and validation promotion
 - `elf_python_motor_feasibility_study("outer-rotor drone SPM motor")` to review
   electromagnetic, thermal, NVH, stress, manufacturing, and governance gates
@@ -373,7 +375,7 @@ public boundary. The most useful calls while authoring ELF/MAGIC inputs are:
 - `elf_python_motor_drawing_bom_handoff(motor_type="spm", validation_label="crosscheck_pass")`
   to prepare drawing views, key dimensions, BOM, export intent, and validation
   attachments
-- `elf_python_induction_slip_sweep_plan(pole_pairs=2, supply_frequency_hz=50)`
+- `elf_case_check("induction_slip_sweep_plan", {"pole_pairs": 2, "supply_frequency_hz": 50})`
   to build an IM slip sweep with synchronous speed, slip frequency, rotor speed,
   and rotor-copper-loss relations
 - `elf_python_motor_observable_contract(motor_type="ipm", study="dq_inductance")`
@@ -382,11 +384,11 @@ public boundary. The most useful calls while authoring ELF/MAGIC inputs are:
   to define robotics/drone spec intake and GUI-free user experience policy
 - `elf_python_motor_design_agent_handoff("outer-rotor drone SPM motor", target_market="robot_drone")`
   to prepare design-agent deliverables, required NGSolve NVH/thermal/stress routing, and manufacturing/prototype handoff
-- `elf_python_ngsolve_validation_plan("outer-rotor drone SPM motor")` to build
+- `elf_case_check("ngsolve_validation_plan", {"goal": "outer-rotor drone SPM motor"})` to build
   required NGSolve thermal/NVH/stress jobs from public specs and parsed observables
 - `elf_python_ngsolve_validation_script("outer-rotor drone SPM motor", lane="all")`
   to generate a runnable NGSolve Python validation script
-- `elf_python_meg_generation_plan("2D SPM motor cross-section", dimension="2d")`
+- `elf_case_check("meg_generation_plan", {"goal": "2D SPM motor cross-section", "dimension": "2d"})`
   to choose Cubit, Netgen 2D, or constrained LLM 2D `.meg` generation paths
 - `elf_python_2d_motor_template("spm", pole_pairs=4, stator_slots=48)` to
   create a bounded 2D drafting template before Netgen remeshing and validation
