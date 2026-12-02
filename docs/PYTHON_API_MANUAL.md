@@ -6,7 +6,7 @@
 ## Policy
 - Product-side Python is reference material, not a required dependency.
 - The vendor DLL boundary is immutable product territory.
-- Calls written as elf_case_check("<case_id>", {...}) go through the consolidated elf_case_check tool; elf_case_list() lists the case IDs. The older per-case tool names stay callable unless ELF_MCP_LEGACY_TOOLS=0 hides them.
+- Gates and plans are called only through elf_case_check("<case_id>", {...}); elf_case_list() lists the case IDs. The former per-case tool names are no longer registered.
 - The public facade may add typed schemas, deck builders, validators, routers, and result contracts.
 - The public MCP server may execute an installed product DLL through its fixed Python ctypes workflow; it never bundles DLLs or publishes raw product-run outputs.
 

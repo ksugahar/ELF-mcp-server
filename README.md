@@ -62,7 +62,7 @@ See [docs/python_usage.md](docs/python_usage.md) (or call `elf_usage("python_cli
 | `elf_python_ngsolve_validation_plan / ngsolve_validation_script` | Executable open multiphysics validation | NGSolve thermal, NVH, and stress script generation |
 | `elf_public_promotion(...)` | Public-safe promotion copy for the 1360-case corpus | Japanese/English drafts |
 
-Gates and plans reached through `elf_case_check("<case_id>", {inputs})` (list them with `elf_case_list()`) also keep their older per-case tool names, for example `elf_python_motor_design_plan` for case `design_plan`. Those names are listed by default; set `ELF_MCP_LEGACY_TOOLS=0` to hide them (83 tools instead of 126) and call the cases only through `elf_case_check`.
+Gates and plans (the former per-case tools such as `elf_python_motor_design_plan`) are called only through `elf_case_check("<case_id>", {inputs})`; `elf_case_list()` lists the case IDs. The per-case tool names, the `ELF_MCP_LEGACY_TOOLS` switch and the `legacy_tool` response field have been removed, so the server lists 83 tools.
 
 Legacy `_*` index/search/get tools remain for compatibility. New clients should
 prefer Resources plus `elf_catalog_page`, `elf_search`, `elf_read`, and

@@ -41,7 +41,6 @@ def test_force_pair_contract_accepts_fresh_direct_cli_outputs():
     assert dispatched == {
         "ok": True,
         "case_id": "force_pair_run_contract_gate",
-        "legacy_tool": "elf_force_pair_run_contract_gate",
         "result": result,
         "error": None,
     }

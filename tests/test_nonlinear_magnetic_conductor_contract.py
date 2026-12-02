@@ -124,23 +124,21 @@ async def _stdio_probe() -> dict[str, object]:
             await session.initialize()
             listed = await session.list_tools()
             called = await session.call_tool(
-                "elf_nonlinear_magnetic_conductor_validation_gate",
-                {"summary_json": json.dumps(_summary())},
+                "elf_case_check",
+                {"case_id": "nonlinear_magnetic_conductor_validation_gate", "inputs": {"summary_json": json.dumps(_summary())}},
             )
             return {
-                "listed": any(
-                    tool.name
-                    == "elf_nonlinear_magnetic_conductor_validation_gate"
-                    for tool in listed.tools
-                ),
+                "listed": {"elf_case_check", "elf_case_list"} <= {tool.name for tool in listed.tools},
+                "hidden": "elf_nonlinear_magnetic_conductor_validation_gate" not in {tool.name for tool in listed.tools},
                 "is_error": bool(called.isError),
-                "status": json.loads(called.content[0].text)["status"],
+                "status": called.structuredContent["result"]["status"],
             }
 
 
 def test_changed_tool_passes_real_stdio_protocol() -> None:
     assert asyncio.run(asyncio.wait_for(_stdio_probe(), timeout=45)) == {
         "listed": True,
+        "hidden": True,
         "is_error": False,
         "status": "validated",
     }

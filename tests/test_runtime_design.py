@@ -31,6 +31,7 @@ from elf_mcp_server.tool_definitions import TOOL_CONTRACTS
 def test_runtime_surface_is_explicit_and_safely_annotated() -> None:
     tools = asyncio.run(mcp.list_tools())
     assert {tool.name for tool in tools} == set(TOOL_CONTRACTS) - set(_hidden_case_tools)
+    assert set(_hidden_case_tools) and len(tools) == 83
     for tool in tools:
         contract = TOOL_CONTRACTS[tool.name]
         assert tool.title == contract.title

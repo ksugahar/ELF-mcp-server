@@ -26,12 +26,10 @@ _REPLAY_GATE_SCHEMAS = {
 }
 
 
-async def _probe_stdio(legacy_tools: str | None) -> dict:
+async def _probe_stdio() -> dict:
     repo = Path(__file__).resolve().parents[1]
     env = os.environ.copy()
-    env.pop("ELF_MCP_LEGACY_TOOLS", None)
-    if legacy_tools is not None:
-        env["ELF_MCP_LEGACY_TOOLS"] = legacy_tools
+    env["ELF_MCP_LEGACY_TOOLS"] = "1"  # removed switch: must have no effect
     source_root = repo / "src"
     if source_root.is_dir():
         env["PYTHONPATH"] = os.pathsep.join(
@@ -152,16 +150,14 @@ async def _probe_stdio(legacy_tools: str | None) -> dict:
             }
 
 
-@pytest.mark.parametrize("legacy_tools", [None, "0"])
-def test_stdio_initialize_list_and_safe_call_contract(legacy_tools: str | None) -> None:
-    result = asyncio.run(asyncio.wait_for(_probe_stdio(legacy_tools), timeout=45))
+def test_stdio_initialize_list_and_safe_call_contract() -> None:
+    result = asyncio.run(asyncio.wait_for(_probe_stdio(), timeout=45))
     assert result["server_name"] == "elf-mcp-server"
     assert result["server_version"]
     assert result["protocol_version"]
     assert result["instructions"]
-    hidden = set(CASE_TOOL_NAMES) if legacy_tools == "0" else set()
-    assert result["tool_names"] == set(TOOL_CONTRACTS) - hidden
-    assert result["case_list"]["legacy_tools_listed"] is (legacy_tools is None)
+    assert result["tool_names"] == set(TOOL_CONTRACTS) - set(CASE_TOOL_NAMES)
+    assert "legacy_tools_listed" not in result["case_list"]
     assert result["case_list"]["cases"]
     assert all(case["group"] == "gate" for case in result["case_list"]["cases"])
     assert result["case_check"]["ok"] is True

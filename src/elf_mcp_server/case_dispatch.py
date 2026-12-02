@@ -1,9 +1,12 @@
-"""Consolidated entry points for public, read-only ELF gates and plans."""
+"""Consolidated entry points for public, read-only ELF gates and plans.
+
+The per-case tool functions are built as internal targets and removed from the
+public tool list; clients call them only through elf_case_list / elf_case_check.
+"""
 from __future__ import annotations
 
 import inspect
 import json
-import os
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -69,9 +72,7 @@ def _short_case_id(name: str) -> str:
 
 
 def add_case_dispatch_tools(mcp: FastMCP) -> tuple[str, ...]:
-    """Register the consolidated tools and return the legacy names to hide."""
-    legacy_setting = os.environ.get("ELF_MCP_LEGACY_TOOLS", "1").strip().lower()
-    legacy_tools_listed = legacy_setting not in {"0", "false", "no", "off"}
+    """Register the consolidated tools and return the per-case tool names to remove."""
     registered = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     cases: dict[str, Tool] = {}
     for name in CASE_TOOL_NAMES:
@@ -82,7 +83,6 @@ def add_case_dispatch_tools(mcp: FastMCP) -> tuple[str, ...]:
         if case_id in cases:
             raise RuntimeError(f"Duplicate ELF case ID: {case_id}")
         cases[case_id] = registered[name]
-    aliases = {tool.name: case_id for case_id, tool in cases.items()}
 
     @mcp.tool()
     def elf_case_list(group: str = "") -> dict[str, Any]:
@@ -96,26 +96,22 @@ def add_case_dispatch_tools(mcp: FastMCP) -> tuple[str, ...]:
             items.append({
                 "case_id": case_id,
                 "group": case_group,
-                "legacy_tool": tool.name,
                 "signature": str(inspect.signature(tool.fn)),
                 "summary": tool.description.splitlines()[0] if tool.description else "",
             })
         return {
-            "legacy_tools_listed": legacy_tools_listed,
             "total_cases": len(items),
             "cases": items,
         }
 
     @mcp.tool()
     async def elf_case_check(case_id: str, inputs: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Run a read-only ELF gate or plan by case ID or legacy tool name."""
-        target = case_id.strip()
-        resolved_id = aliases.get(target, target)
+        """Run a read-only ELF gate or plan by case ID (see elf_case_list)."""
+        resolved_id = case_id.strip()
         tool = cases.get(resolved_id)
         response: dict[str, Any] = {
             "ok": False,
             "case_id": resolved_id,
-            "legacy_tool": tool.name if tool else None,
             "result": None,
             "error": None,
         }
@@ -148,10 +144,10 @@ def add_case_dispatch_tools(mcp: FastMCP) -> tuple[str, ...]:
         response["ok"] = True
         return response
 
-    return () if legacy_tools_listed else CASE_TOOL_NAMES
+    return CASE_TOOL_NAMES
 
 
 def hide_legacy_case_tools(mcp: FastMCP, names: tuple[str, ...]) -> None:
-    """Remove direct legacy entry points after the full contract has been applied."""
+    """Remove the direct per-case entry points after the full contract has been applied."""
     for name in names:
         mcp.remove_tool(name)

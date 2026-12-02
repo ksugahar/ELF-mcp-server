@@ -55,6 +55,7 @@ def test_tool_surface_and_no_work_family():
     tools = asyncio.run(mcp.list_tools())
     names = [t.name for t in tools]
     assert len(names) >= 25
+    assert "elf_case_check" in names and "elf_case_list" in names
     assert "elf_examples_playbook" in names
     assert "elf_recipe_search" in names
     assert "elf_recipe_get" in names
@@ -86,22 +87,22 @@ def test_tool_surface_and_no_work_family():
     assert "elf_python_deck_lint" in names
     assert "elf_python_pm_demag_step_lint" in names
     assert "elf_python_run_contract" in names
-    assert "elf_python_motor_design_plan" in names
+    assert "elf_python_motor_design_plan" not in names
     assert "elf_python_motor_sweep_matrix" in names
-    assert "elf_python_motor_dq_axis_map_plan" in names
-    assert "elf_python_motor_mtpa_search_plan" in names
-    assert "elf_python_reluctance_motor_design_plan" in names
-    assert "elf_python_motor_winding_layout_plan" in names
-    assert "elf_python_motor_topology_parameter_plan" in names
-    assert "elf_python_motor_demag_margin_plan" in names
-    assert "elf_python_motor_drive_cycle_plan" in names
-    assert "elf_python_motor_optimization_study_plan" in names
-    assert "elf_python_motor_voltage_field_weakening_plan" in names
-    assert "elf_python_motor_cogging_ripple_plan" in names
-    assert "elf_python_motor_airgap_harmonics_nvh_plan" in names
-    assert "elf_python_motor_thermal_network_plan" in names
-    assert "elf_python_motor_manufacturing_tolerance_plan" in names
-    assert "elf_python_motor_material_variation_plan" in names
+    assert "elf_python_motor_dq_axis_map_plan" not in names
+    assert "elf_python_motor_mtpa_search_plan" not in names
+    assert "elf_python_reluctance_motor_design_plan" not in names
+    assert "elf_python_motor_winding_layout_plan" not in names
+    assert "elf_python_motor_topology_parameter_plan" not in names
+    assert "elf_python_motor_demag_margin_plan" not in names
+    assert "elf_python_motor_drive_cycle_plan" not in names
+    assert "elf_python_motor_optimization_study_plan" not in names
+    assert "elf_python_motor_voltage_field_weakening_plan" not in names
+    assert "elf_python_motor_cogging_ripple_plan" not in names
+    assert "elf_python_motor_airgap_harmonics_nvh_plan" not in names
+    assert "elf_python_motor_thermal_network_plan" not in names
+    assert "elf_python_motor_manufacturing_tolerance_plan" not in names
+    assert "elf_python_motor_material_variation_plan" not in names
     assert "elf_python_motor_feasibility_study" in names
     assert "elf_python_run_result_parse" in names
     assert "elf_python_run_result_parse_path" in names
@@ -109,28 +110,28 @@ def test_tool_surface_and_no_work_family():
     assert "elf_python_motor_ngsolve_result_crosscheck" in names
     assert "elf_python_motor_drawing_bom_handoff" in names
     assert "elf_python_motor_operating_point_run_queue" in names
-    assert "elf_python_motor_inverter_pwm_harmonic_plan" in names
-    assert "elf_python_motor_saturation_inductance_map_plan" in names
-    assert "elf_python_motor_rotor_stress_retention_plan" in names
+    assert "elf_python_motor_inverter_pwm_harmonic_plan" not in names
+    assert "elf_python_motor_saturation_inductance_map_plan" not in names
+    assert "elf_python_motor_rotor_stress_retention_plan" not in names
     assert "elf_python_motor_validation_scorecard" in names
-    assert "elf_python_motor_efficiency_map_plan" in names
+    assert "elf_python_motor_efficiency_map_plan" not in names
     assert "elf_python_motor_efficiency_map_from_results" in names
     assert "elf_python_motor_loss_model_contract" in names
     assert "elf_python_motor_torque_speed_envelope" in names
-    assert "elf_python_induction_slip_sweep_plan" in names
+    assert "elf_python_induction_slip_sweep_plan" not in names
     assert "elf_python_motor_observable_contract" in names
     assert "elf_python_motor_market_brief" in names
     assert "elf_python_motor_design_agent_handoff" in names
-    assert "elf_python_ngsolve_validation_plan" in names
+    assert "elf_python_ngsolve_validation_plan" not in names
     assert "elf_python_ngsolve_validation_script" in names
-    assert "elf_python_meg_generation_plan" in names
+    assert "elf_python_meg_generation_plan" not in names
     assert "elf_python_2d_motor_template" in names
     assert "elf_agentic_profile" in names
     assert "elf_product_detect" in names
     assert "elf_product_case_check" in names
     assert "elf_product_run" in names
-    assert "elf_project_feature_inventory_contract_gate" in names
-    assert "elf_nonlinear_magnetic_conductor_validation_gate" in names
+    assert "elf_project_feature_inventory_contract_gate" not in names
+    assert "elf_nonlinear_magnetic_conductor_validation_gate" not in names
     overview = elf_overview()
     overview_text = str(overview)
     assert overview["n_tools"] == len(names)

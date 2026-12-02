@@ -12,9 +12,10 @@ def test_case_catalog_and_dispatch_errors(monkeypatch):
     list_cases = tools["elf_case_list"].fn
     run_case = tools["elf_case_check"].fn
     listing = list_cases()
-    monkeypatch.setenv("ELF_MCP_LEGACY_TOOLS", "0" if listing["legacy_tools_listed"] else "1")
-    assert list_cases()["legacy_tools_listed"] == listing["legacy_tools_listed"]
-    assert {case["legacy_tool"] for case in listing["cases"]} == set(CASE_TOOL_NAMES)
+    assert "legacy_tools_listed" not in listing
+    assert listing["total_cases"] == len(CASE_TOOL_NAMES)
+    assert not set(CASE_TOOL_NAMES) & set(tools)
+    assert all("legacy_tool" not in case for case in listing["cases"])
     assert "elf_contract_gate" not in CASE_TOOL_NAMES
     assert all(TOOL_CONTRACTS[name].read_only for name in CASE_TOOL_NAMES)
 
@@ -22,15 +23,15 @@ def test_case_catalog_and_dispatch_errors(monkeypatch):
     assert missing == {
         "ok": False,
         "case_id": "not-a-case",
-        "legacy_tool": None,
         "result": None,
         "error": {
             "code": "unknown_case_id",
             "message": "Call elf_case_list() to see available case IDs.",
         },
     }
-    invalid = asyncio.run(run_case("elf_python_motor_mtpa_search_plan", {"bogus": 1}))
+    old_name = asyncio.run(run_case("elf_python_motor_mtpa_search_plan"))
+    assert old_name["error"]["code"] == "unknown_case_id"
+    invalid = asyncio.run(run_case("mtpa_search_plan", {"bogus": 1}))
     assert set(invalid) == set(missing)
     assert invalid["case_id"] == "mtpa_search_plan"
-    assert invalid["legacy_tool"] == "elf_python_motor_mtpa_search_plan"
     assert invalid["error"] == {"code": "invalid_inputs", "message": "Unexpected inputs: bogus"}
