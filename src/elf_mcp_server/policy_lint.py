@@ -543,6 +543,12 @@ def audit_wheel(wheel: Path | str) -> list[str]:
         required = {
             "elf_mcp_server/runtime.py",
             "elf_mcp_server/handlers.py",
+            "elf_mcp_server/handlers_core.py",
+            "elf_mcp_server/handlers_knowledge.py",
+            "elf_mcp_server/handlers_motor.py",
+            "elf_mcp_server/handlers_gates.py",
+            "elf_mcp_server/handlers_reference.py",
+            "elf_mcp_server/selftest.py",
             "elf_mcp_server/tool_definitions.py",
             "elf_mcp_server/mcp_resources.py",
             "elf_mcp_server/models.py",

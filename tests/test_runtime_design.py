@@ -173,6 +173,12 @@ def test_wheel_audit_does_not_flag_its_own_marker_dictionary(tmp_path) -> None:
     required = (
         "runtime.py",
         "handlers.py",
+        "handlers_core.py",
+        "handlers_knowledge.py",
+        "handlers_motor.py",
+        "handlers_gates.py",
+        "handlers_reference.py",
+        "selftest.py",
         "tool_definitions.py",
         "mcp_resources.py",
         "models.py",

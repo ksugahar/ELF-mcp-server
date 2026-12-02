@@ -6,6 +6,14 @@ from .sample_decks import list_sample_decks
 from .wiki_access import list_wiki_pages
 from .python_access import list_python_files
 
+# Register the tool groups in the public order even if this module is imported first.
+from . import (
+    handlers_core,
+    handlers_knowledge,
+    handlers_motor,
+    handlers_gates,
+    handlers_reference,
+)  # noqa: F401
 from .handlers_core import (
     elf_product_detect,
 )
