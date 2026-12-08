@@ -52,37 +52,6 @@ class MotorSpec:
     studies: tuple[StudySpec, ...]
 
 
-@dataclass(frozen=True)
-class DeckBundle:
-    case_id: str
-    mai_text: str
-    meg_text: str = ""
-    source_public_deck_paths: tuple[str, ...] = ()
-    validation_label: str = ""
-    requested_observables: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class RunRequest:
-    goal: str
-    run_mode: str
-    deck: DeckBundle
-    requested_observables: tuple[str, ...]
-    timeout_seconds: int = 300
-    keep_outputs: bool = True
-    privacy_policy: str = "keep_raw_outputs_user_local"
-
-
-@dataclass(frozen=True)
-class RunResult:
-    case_id: str
-    status: str
-    generated_files: tuple[str, ...] = ()
-    parsed_observables: Mapping[str, Any] = field(default_factory=dict)
-    warnings: tuple[str, ...] = ()
-    validation_labels: tuple[str, ...] = ()
-
-
 def _issue(severity: str, field: str, message: str) -> dict[str, str]:
     return {"severity": severity, "field": field, "message": message}
 
@@ -153,16 +122,3 @@ def _infer_motor_type(goal: str, fallback: str = "spm") -> str:
         if token in goal_l:
             return family
     return fallback if fallback in MOTOR_TYPES else "spm"
-
-
-def _infer_objective(goal: str, fallback: str = "torque_density") -> str:
-    goal_l = goal.lower()
-    if any(token in goal_l for token in ("back emf", "bemf", "emf", "voltage constant")):
-        return "back_emf_target"
-    if any(token in goal_l for token in ("efficiency", "loss", "map")):
-        return "efficiency_map"
-    if any(token in goal_l for token in ("ripple", "cogging", "noise")):
-        return "ripple_reduction"
-    if any(token in goal_l for token in ("magnet volume", "cost", "material", "reduce")):
-        return "material_reduction"
-    return fallback if fallback in MOTOR_DESIGN_OBJECTIVES else "torque_density"

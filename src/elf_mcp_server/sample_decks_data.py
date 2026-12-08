@@ -9,8 +9,6 @@ from typing import Any
 
 ROOT = "public_samples"
 
-MU0 = 4.0 * math.pi * 1e-7
-
 VALIDATION_LEVEL_DESCRIPTIONS = {
     "static_input_contract": (
         "Public input-pair presence, syntax, and forbidden-marker checks passed."

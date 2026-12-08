@@ -17,13 +17,8 @@ from elf_mcp_server.handlers import (
 )
 from elf_mcp_server.help_access import get_help_file, search_help
 from elf_mcp_server.guards import NonNegativeFloat, PositiveFloat
-from elf_mcp_server.ngsolve_multiphysics import (
-    build_ngsolve_validation_script,
-    build_ngsolve_validation_spec,
-)
 from elf_mcp_server.policy_lint import _content_digest, audit_wheel
 from elf_mcp_server.project_feature_inventory_contract import FEATURE_ROUTES
-from elf_mcp_server.python_facade import build_motor_demag_margin_plan
 from elf_mcp_server.sample_decks import build_mcp_readiness, search_sample_decks
 from elf_mcp_server.tool_definitions import TOOL_CONTRACTS
 
@@ -31,7 +26,7 @@ from elf_mcp_server.tool_definitions import TOOL_CONTRACTS
 def test_runtime_surface_is_explicit_and_safely_annotated() -> None:
     tools = asyncio.run(mcp.list_tools())
     assert {tool.name for tool in tools} == set(TOOL_CONTRACTS) - set(_hidden_case_tools)
-    assert set(_hidden_case_tools) and len(tools) == 83
+    assert set(_hidden_case_tools) and len(tools) == 67
     for tool in tools:
         contract = TOOL_CONTRACTS[tool.name]
         assert tool.title == contract.title
@@ -118,22 +113,12 @@ def test_numeric_and_output_bounds_reject_bypass_values() -> None:
         search_help("field", top_k=101)
     with pytest.raises(ValueError, match="max_chars"):
         get_help_file("guides/magic", max_chars=-1)
-    with pytest.raises(ValueError, match="iron_mu_r"):
-        build_motor_demag_margin_plan(iron_mu_r=0)
-    with pytest.raises(ValueError, match="mu_rec"):
-        build_motor_demag_margin_plan(mu_rec=0)
     with pytest.raises(ValidationError):
         TypeAdapter(PositiveFloat).validate_python(float("inf"))
     with pytest.raises(ValidationError):
         TypeAdapter(NonNegativeFloat).validate_python(float("nan"))
 
 
-def test_script_generation_enforces_the_same_validation_gate_as_plan() -> None:
-    spec = build_ngsolve_validation_spec(
-        goal="invalid thermal input", total_loss_w=0, cooling_h_w_m2k=0
-    )
-    with pytest.raises(ValueError, match="failed"):
-        build_ngsolve_validation_script(spec, lane="thermal")
 
 
 def test_legacy_deck_index_is_paginated_and_readiness_is_cached() -> None:

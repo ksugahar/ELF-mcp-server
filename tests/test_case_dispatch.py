@@ -31,7 +31,7 @@ def test_case_catalog_and_dispatch_errors(monkeypatch):
     }
     old_name = asyncio.run(run_case("elf_python_motor_mtpa_search_plan"))
     assert old_name["error"]["code"] == "unknown_case_id"
-    invalid = asyncio.run(run_case("mtpa_search_plan", {"bogus": 1}))
+    invalid = asyncio.run(run_case("meg_generation_plan", {"bogus": 1}))
     assert set(invalid) == set(missing)
-    assert invalid["case_id"] == "mtpa_search_plan"
+    assert invalid["case_id"] == "meg_generation_plan"
     assert invalid["error"] == {"code": "invalid_inputs", "message": "Unexpected inputs: bogus"}

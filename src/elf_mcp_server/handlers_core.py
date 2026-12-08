@@ -80,67 +80,10 @@ _TOOL_CATALOG = [
                             "deck lint, PM demag step lint, local backend contract, MEG "
                             "generation routing across Cubit, Netgen 2D, "
                             "and constrained LLM 2D motor templates"),
-    ("elf_python_motor_design_plan / motor_sweep_matrix / motor_observable_contract",
-                            "Motor-design API layer: design variables, "
-                            "objectives, sweep/DOE rows, ELF observable "
-                            "markers, parser keys, and validation targets"),
-    ("elf_python_motor_efficiency_map_plan / motor_efficiency_map_from_results / "
-     "loss_model_contract / "
-     "torque_speed_envelope / induction_slip_sweep_plan",
-                            "Motor-design API layer for efficiency maps, "
-                            "numeric eta grids from parsed RunResults, "
-                            "loss-term accounting, torque-speed envelopes, "
-                            "and IM slip sweeps"),
-    ("elf_python_motor_operating_point_run_queue / "
-     "motor_inverter_pwm_harmonic_plan / "
-     "motor_saturation_inductance_map_plan",
-                            "Motor execution-planning API layer for concrete "
-                            "operating-point run rows, inverter/PWM harmonic "
-                            "loss and ripple screening, and saturated Ld/Lq "
-                            "current maps"),
-    ("elf_python_motor_dq_axis_map_plan / mtpa_search_plan / "
-     "reluctance_design_plan",
-                            "Motor-design API layer for Id/Iq maps, "
-                            "PM-vs-reluctance torque decomposition, MTPA "
-                            "searches, SynRM/PMa-SynRM saliency, and SRM "
-                            "aligned/unaligned inductance planning"),
-    ("elf_python_motor_winding_layout_plan / topology_parameter_plan / "
-     "demag_margin_plan / drive_cycle_plan / optimization_study_plan",
-                            "Motor-design API layer for phase-belt winding "
-                            "layout, topology-specific geometry variables, "
-                            "PM demagnetization margin screening, weighted "
-                            "drive-cycle points, and constrained candidate "
-                            "ranking"),
-    ("elf_python_motor_voltage_field_weakening_plan / cogging_ripple_plan / "
-     "airgap_harmonics_nvh_plan / thermal_network_plan / "
-     "manufacturing_tolerance_plan / material_variation_plan / feasibility_study",
-                            "Motor-design API layer for voltage/current "
-                            "limits, field weakening, cogging and torque "
-                            "ripple, air-gap harmonic NVH orders, reduced "
-                            "thermal networks, manufacturing robustness, "
-                            "material sensitivity, and feasibility gates"),
-    ("elf_python_run_result_parse / run_result_parse_path / "
-     "motor_optimization_loop / "
-     "motor_ngsolve_result_crosscheck / motor_drawing_bom_handoff / "
-     "motor_rotor_stress_retention_plan / motor_validation_scorecard",
-                            "Closed-loop motor design API layer: normalize "
-                            "local RunResult payloads or user-local result "
-                            "files, rank candidates, "
-                            "cross-check NGSolve runtime JSON, and prepare "
-                            "rotor-stress, drawing/BOM, and validation "
-                            "scorecard handoffs without exposing raw private "
-                            "outputs"),
-    ("elf_python_motor_market_brief / motor_design_agent_handoff",
-                            "Spec-to-design-agent layer for robotics/drone "
-                            "and servo markets: user spec intake, GUI-free "
-                            "licensed-backend handoff, required NGSolve "
-                            "NVH/thermal/stress routing, "
-                            "drawing/BOM/prototype deliverables"),
-    ("elf_python_ngsolve_validation_plan / validation_script",
-                            "Executable open-validation implementation for "
-                            "motor thermal, NVH, and mechanical stress checks: "
-                            "builds NGSolve lane jobs and runnable Python "
-                            "scripts from parsed observables and public specs"),
+    ("elf_python_motor_observable_contract / motor_spec_lint",
+                            "ELF observable markers, parser keys and MotorSpec checks for a motor deck"),
+    ("elf_python_run_result_parse / run_result_parse_path",
+                            "Normalize local RunResult payloads or result files without exposing raw outputs"),
     ("elf_recipe_index / search / get / plan", "Public-safe workflow "
                                                 "recipes for choosing ELF "
                                                 "elements, PRE/SOL blocks, "
@@ -211,14 +154,6 @@ def elf_overview() -> dict:
                 "call": "elf_motor_readiness()",
             },
             {
-                "goal": "Route motor work across ELF deck, radia AGE validation, and MMM quick check",
-                "call": "elf_motor_hybrid_router('IPM hairpin motor flux linkage and MTPA')",
-            },
-            {
-                "goal": "Run a public-safe 2D MMM/BEM-like motor quick check",
-                "call": "elf_motor_mmm_quick_check(motor_type='SPM')",
-            },
-            {
                 "goal": "Find the right ELF/MAGIC command pattern",
                 "call": "elf_usage(topic='all') or elf_recipe_search(query)",
             },
@@ -233,10 +168,6 @@ def elf_overview() -> dict:
             {
                 "goal": "Parse completed local run-result files without exposing raw outputs",
                 "call": "elf_python_run_result_parse_path(run_path='<local run directory>')",
-            },
-            {
-                "goal": "Build a numeric efficiency map from parsed RunResults",
-                "call": "elf_python_motor_efficiency_map_from_results(result_payloads_json='<JSON list>')",
             },
             {
                 "goal": "Learn from the 1360 public input-deck cases",
@@ -265,10 +196,6 @@ def elf_overview() -> dict:
             {
                 "goal": "Audit cross-validation coverage and gaps",
                 "call": "elf_sample_decks_cross_validation()",
-            },
-            {
-                "goal": "Prepare a public motor deck for independent AGE and VIM review lanes",
-                "call": "elf_motor_dual_solver_review_packet()",
             },
             {
                 "goal": "Audit duplicate/deck-reuse groups before deleting samples",
@@ -312,111 +239,11 @@ def elf_overview() -> dict:
             },
             {
                 "goal": "Choose a .meg generation backend for a 2D/3D motor prompt",
-                "call": "elf_python_meg_generation_plan(goal='2D SPM motor cross-section', dimension='2d')",
+                "call": "elf_case_check('meg_generation_plan', {'goal': '2D SPM motor cross-section', 'dimension': '2d'})",
             },
             {
                 "goal": "Draft a constrained 2D motor geometry template before Netgen remeshing",
                 "call": "elf_python_2d_motor_template(motor_type='spm', pole_pairs=4, stator_slots=48)",
-            },
-            {
-                "goal": "Plan motor design variables, studies, observables, and validation gates",
-                "call": "elf_python_motor_design_plan(goal='IPM torque density and Ld/Lq')",
-            },
-            {
-                "goal": "Build a deterministic DOE/sweep matrix for motor design",
-                "call": "elf_python_motor_sweep_matrix(motor_type='spm', objective='back_emf_target', budget=9)",
-            },
-            {
-                "goal": "Build an Id/Iq map with PM and reluctance torque decomposition",
-                "call": "elf_python_motor_dq_axis_map_plan(motor_type='ipm')",
-            },
-            {
-                "goal": "Search MTPA current angle candidates",
-                "call": "elf_python_motor_mtpa_search_plan(motor_type='ipm')",
-            },
-            {
-                "goal": "Plan SynRM/PMa-SynRM/SRM reluctance motor design",
-                "call": "elf_python_reluctance_motor_design_plan(motor_type='pm_assisted_synrm')",
-            },
-            {
-                "goal": "Start an advanced motor model: BLDC, line-start PM, deep-bar IM, flux-switching, Vernier, transverse-flux, slotless, claw-pole, or commutator",
-                "call": "elf_python_motor_design_plan(goal='six-step BLDC torque ripple')",
-            },
-            {
-                "goal": "Build a phase-belt winding layout and winding-factor proxy",
-                "call": "elf_python_motor_winding_layout_plan(stator_slots=48, pole_pairs=4)",
-            },
-            {
-                "goal": "Choose topology-specific geometry variables and constraints",
-                "call": "elf_python_motor_topology_parameter_plan(motor_type='ipm', rotor_topology='inner_rotor')",
-            },
-            {
-                "goal": "Screen PM demagnetization margin before high-current field weakening",
-                "call": "elf_python_motor_demag_margin_plan(motor_type='spm', temperature_c=120)",
-            },
-            {
-                "goal": "Plan voltage limits and field-weakening operating points",
-                "call": "elf_python_motor_voltage_field_weakening_plan(motor_type='ipm', dc_bus_v=48)",
-            },
-            {
-                "goal": "Plan cogging torque and torque-ripple reduction",
-                "call": "elf_python_motor_cogging_ripple_plan(stator_slots=48, pole_pairs=4)",
-            },
-            {
-                "goal": "Route air-gap harmonics into NVH force-order validation",
-                "call": "elf_python_motor_airgap_harmonics_nvh_plan(stator_slots=48, pole_pairs=4)",
-            },
-            {
-                "goal": "Build a motor efficiency-map operating grid",
-                "call": "elf_python_motor_efficiency_map_plan(motor_type='spm')",
-            },
-            {
-                "goal": "Turn map axes into concrete local-run operating rows",
-                "call": "elf_python_motor_operating_point_run_queue(motor_type='spm')",
-            },
-            {
-                "goal": "Plan inverter/PWM harmonic rows for AC loss and ripple screening",
-                "call": "elf_python_motor_inverter_pwm_harmonic_plan(motor_type='spm', switching_frequency_hz=20000)",
-            },
-            {
-                "goal": "Plan saturated Ld/Lq maps over current amplitude and current angle",
-                "call": "elf_python_motor_saturation_inductance_map_plan(motor_type='ipm')",
-            },
-            {
-                "goal": "Attach weighted drive-cycle points to an efficiency map",
-                "call": "elf_python_motor_drive_cycle_plan(target_market='robot_drone')",
-            },
-            {
-                "goal": "Plan a constrained motor optimization study",
-                "call": "elf_python_motor_optimization_study_plan(motor_type='spm', objective='cycle_efficiency')",
-            },
-            {
-                "goal": "Build a reduced thermal network before NGSolve thermal validation",
-                "call": "elf_python_motor_thermal_network_plan(total_loss_w=25)",
-            },
-            {
-                "goal": "Plan manufacturing tolerance robustness studies",
-                "call": "elf_python_motor_manufacturing_tolerance_plan(motor_type='spm', airgap_mm=0.8)",
-            },
-            {
-                "goal": "Plan material sensitivity studies",
-                "call": "elf_python_motor_material_variation_plan(motor_type='spm', focus='all')",
-            },
-            {
-                "goal": "Build a feasibility gate for prototype or small-lot motor work",
-                "call": "elf_python_motor_feasibility_study(goal='outer-rotor drone motor')",
-            },
-            {
-                "goal": "Define motor loss terms for efficiency-map postprocessing",
-                "call": "elf_python_motor_loss_model_contract(motor_type='spm')",
-            },
-            {
-                "goal": "Clip map points with a torque-speed envelope",
-                "call": "elf_python_motor_torque_speed_envelope(motor_type='spm')",
-            },
-            {
-                "goal": "Plan an induction-motor slip sweep",
-                "call": "elf_python_induction_slip_sweep_plan(pole_pairs=2, supply_frequency_hz=50)",
             },
             {
                 "goal": "Map a motor study to ELF markers and RunResult parser keys",
@@ -425,42 +252,6 @@ def elf_overview() -> dict:
             {
                 "goal": "Normalize a local RunResult payload into parsed observables",
                 "call": "elf_python_run_result_parse(payload='torque_nm=0.8\\nloss_w=12')",
-            },
-            {
-                "goal": "Rank parsed candidate results and choose next optimization rows",
-                "call": "elf_python_motor_optimization_loop(motor_type='spm', objective='cycle_efficiency')",
-            },
-            {
-                "goal": "Cross-check local RunResult observables against NGSolve runtime JSON",
-                "call": "elf_python_motor_ngsolve_result_crosscheck(run_result_payload='{}', ngsolve_result_payload='{}')",
-            },
-            {
-                "goal": "Prepare drawing/BOM prototype handoff after validation labels",
-                "call": "elf_python_motor_drawing_bom_handoff(motor_type='spm', validation_label='needs_local_run')",
-            },
-            {
-                "goal": "Screen high-speed rotor stress and retention before prototype release",
-                "call": "elf_python_motor_rotor_stress_retention_plan(motor_type='spm', max_speed_rpm=12000)",
-            },
-            {
-                "goal": "Combine parsed results, NGSolve lanes, and handoff labels into a promotion scorecard",
-                "call": "elf_python_motor_validation_scorecard(run_result_payload='{}', ngsolve_result_payload='{}')",
-            },
-            {
-                "goal": "Build a robotics/drone SPM spec-intake brief",
-                "call": "elf_python_motor_market_brief(target_market='robot_drone', motor_type='spm', rotor_topology='outer_rotor')",
-            },
-            {
-                "goal": "Prepare a spec-to-design-agent handoff for users who do not operate analysis software",
-                "call": "elf_python_motor_design_agent_handoff(goal='outer-rotor drone SPM motor', target_market='robot_drone')",
-            },
-            {
-                "goal": "Build required NGSolve thermal/NVH/stress validation jobs",
-                "call": "elf_python_ngsolve_validation_plan(goal='outer-rotor drone SPM motor')",
-            },
-            {
-                "goal": "Generate a runnable NGSolve validation script",
-                "call": "elf_python_ngsolve_validation_script(goal='outer-rotor drone SPM motor', lane='all')",
             },
         ],
         "public_boundary": (
@@ -478,72 +269,13 @@ def elf_overview() -> dict:
             "elf_product_run(..., confirm_product_execution=True) for a local "
             "product solve; call elf_usage(topic='all') for the 31 curated topic "
             "catalogue, elf_plan_workflow('goal') for a workflow plan, "
-            "elf_mcp_readiness() for release-quality gates, "
-            "elf_motor_readiness() for motor-specific coverage and validation gaps, "
-            "elf_motor_hybrid_router('goal') for ELF/radia/MMM motor dispatch, "
-            "elf_motor_mmm_quick_check(motor_type='spm') for quick sign/scale checks, "
-            "elf_recipe_search('keyword') for decision cards, or "
-            "elf_sample_decks_playbook() for ELF-runnable public .mai/.meg decks, "
-            "elf_sample_decks_representatives() for curated first-stop decks, "
-            "elf_sample_decks_quality() for quality labels, "
-            "elf_sample_decks_physics() for physical-quantity coverage, "
-            "elf_local_simulation_handoff('goal') for public-safe local runner contracts, "
-            "elf_sample_decks_validation_matrix() for quantity-to-validation routing, "
-            "elf_sample_decks_observable_contracts() for the 410-case observable-contract audit, "
-            "elf_sample_decks_cross_validation() for cross-validation gaps, "
-            "elf_sample_decks_duplicates() before deleting apparent duplicates, "
-            "elf_sample_decks_validation() for public validation levels and limits, "
-            "elf_public_promotion() for public-safe promotion copy, "
-            "elf_python_team28() for the Python-interface team28 seed manifest, "
-            "elf_python_interface_design() for the public Python facade contract, "
-            "elf_python_api_manual() for the LLM-oriented API manual, "
-            "elf_python_api_schema() / elf_python_deck_lint() / "
-            "elf_python_pm_demag_step_lint() / "
-            "elf_python_run_contract() for concrete Python facade contracts, "
-            "elf_python_meg_generation_plan() for Cubit/Netgen/LLM 2D MEG routing, "
-            "elf_python_2d_motor_template() for constrained 2D motor drafting, "
-            "elf_python_motor_design_plan() / elf_python_motor_sweep_matrix() / "
-            "elf_python_motor_observable_contract() for design-variable APIs, "
-            "elf_python_motor_efficiency_map_plan() / "
-            "elf_python_motor_loss_model_contract() / "
-            "elf_python_motor_torque_speed_envelope() / "
-            "elf_python_induction_slip_sweep_plan() for motor-design maps, "
-            "loss models, envelopes, and IM slip sweeps, "
-            "elf_python_motor_operating_point_run_queue() / "
-            "elf_python_motor_inverter_pwm_harmonic_plan() / "
-            "elf_python_motor_saturation_inductance_map_plan() for concrete "
-            "operating rows, PWM harmonic screening, and saturated Ld/Lq maps, "
-            "elf_python_motor_dq_axis_map_plan() / elf_python_motor_mtpa_search_plan() / "
-            "elf_python_reluctance_motor_design_plan() for Id/Iq maps, "
-            "MTPA, SynRM, PMa-SynRM, and SRM reluctance design, "
-            "elf_python_motor_winding_layout_plan() / "
-            "elf_python_motor_topology_parameter_plan() / "
-            "elf_python_motor_demag_margin_plan() / "
-            "elf_python_motor_drive_cycle_plan() / "
-            "elf_python_motor_optimization_study_plan() for winding, "
-            "topology, demag, drive-cycle, and optimization design-suite APIs, "
-            "elf_python_motor_voltage_field_weakening_plan() / "
-            "elf_python_motor_cogging_ripple_plan() / "
-            "elf_python_motor_airgap_harmonics_nvh_plan() / "
-            "elf_python_motor_thermal_network_plan() / "
-            "elf_python_motor_manufacturing_tolerance_plan() / "
-            "elf_python_motor_material_variation_plan() / "
-            "elf_python_motor_feasibility_study() for production-style "
-            "motor design gates, "
-            "elf_python_run_result_parse() / elf_python_motor_optimization_loop() / "
-            "elf_python_motor_ngsolve_result_crosscheck() / "
-            "elf_python_motor_drawing_bom_handoff() / "
-            "elf_python_motor_rotor_stress_retention_plan() / "
-            "elf_python_motor_validation_scorecard() for closed-loop "
-            "RunResult parsing, candidate ranking, validation reconciliation, "
-            "rotor stress screening, scorecards, and prototype handoff, "
-            "elf_python_motor_market_brief() / elf_python_motor_design_agent_handoff() "
-            "for spec-to-design-agent workflows, "
-            "elf_python_ngsolve_validation_plan() / elf_python_ngsolve_validation_script() "
-            "for required open NGSolve multiphysics validation implementation, "
-            "elf_help_search('keyword') / "
-            "elf_examples_search('keyword') for raw access, or "
-            "elf_examples_playbook(limit=100) for compact example cards.",
+            "elf_recipe_search('keyword') for decision cards, "
+            "elf_sample_decks_route('goal') for public .mai/.meg decks, "
+            "elf_sample_decks_validation() for validation levels and limits, "
+            "elf_python_deck_lint() / elf_python_pm_demag_step_lint() before a run, "
+            "elf_python_run_result_parse_path() for completed local runs, "
+            "elf_case_check('meg_generation_plan') for the MEG route, "
+            "or elf_help_search('keyword') / elf_examples_search('keyword').",
     }
 
 

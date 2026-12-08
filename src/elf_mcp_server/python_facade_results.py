@@ -676,17 +676,3 @@ def parse_run_result_path(
             "product output text stay local."
         ),
     }
-
-
-def _coerce_run_result_payloads(payloads: str | Sequence[Any] | Mapping[str, Any]) -> list[Any]:
-    data = _try_json_loads(payloads)
-    if isinstance(data, Mapping) and isinstance(data.get("parsed_results"), Sequence):
-        return list(data["parsed_results"])
-    if isinstance(data, Mapping):
-        return [data]
-    if isinstance(data, Sequence) and not isinstance(data, str):
-        return list(data)
-    text = str(data).strip()
-    if not text:
-        return []
-    return [part for part in re.split(r"\n\s*---+\s*\n", text) if part.strip()]

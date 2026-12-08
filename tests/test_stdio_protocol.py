@@ -87,10 +87,10 @@ async def _probe_stdio() -> dict:
             suggestion_tool = next(tool for tool in tools if tool.name == "elf_suggest_example")
             case_list = await session.call_tool("elf_case_list", {"group": "gate"})
             case_check = await session.call_tool(
-                "elf_case_check", {"case_id": "mtpa_search_plan", "inputs": {"pole_pairs": "4"}}
+                "elf_case_check", {"case_id": "meg_generation_plan", "inputs": {"goal": "2D SPM motor", "dimension": "2d"}}
             )
             bad_case = await session.call_tool(
-                "elf_case_check", {"case_id": "mtpa_search_plan", "inputs": {"pole_pairs": "invalid"}}
+                "elf_case_check", {"case_id": "meg_generation_plan", "inputs": {"goal": 4}}
             )
             profiled = await session.call_tool("elf_agentic_profile", {})
             profile_payload = json.loads(profiled.content[0].text)
@@ -161,8 +161,8 @@ def test_stdio_initialize_list_and_safe_call_contract() -> None:
     assert result["case_list"]["cases"]
     assert all(case["group"] == "gate" for case in result["case_list"]["cases"])
     assert result["case_check"]["ok"] is True
-    assert result["case_check"]["case_id"] == "mtpa_search_plan"
-    assert result["case_check"]["result"].startswith("# ELF Python Motor MTPA Search Plan")
+    assert result["case_check"]["case_id"] == "meg_generation_plan"
+    assert result["case_check"]["result"].startswith("# ")
     assert result["bad_case"]["error"]["code"] == "case_check_failed"
     assert result["missing_titles"] == []
     assert result["missing_annotations"] == []

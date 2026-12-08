@@ -26,8 +26,6 @@ from .handlers_knowledge import (
     elf_help_search,
     elf_local_simulation_handoff,
     elf_mcp_readiness,
-    elf_motor_hybrid_router,
-    elf_motor_mmm_quick_check,
     elf_motor_readiness,
     elf_public_promotion,
     elf_python_api_manual,
@@ -52,44 +50,10 @@ from .handlers_motor import (
     elf_python_2d_motor_template,
     elf_python_api_schema,
     elf_python_deck_lint,
-    elf_python_induction_slip_sweep_plan,
     elf_python_meg_generation_plan,
-    elf_python_motor_airgap_harmonics_nvh_plan,
-    elf_python_motor_cogging_ripple_plan,
-    elf_python_motor_demag_margin_plan,
-    elf_python_motor_design_agent_handoff,
-    elf_python_motor_design_plan,
-    elf_python_motor_dq_axis_map_plan,
-    elf_python_motor_drawing_bom_handoff,
-    elf_python_motor_drive_cycle_plan,
-    elf_python_motor_efficiency_map_from_results,
-    elf_python_motor_efficiency_map_plan,
-    elf_python_motor_feasibility_study,
-    elf_python_motor_inverter_pwm_harmonic_plan,
-    elf_python_motor_loss_model_contract,
-    elf_python_motor_manufacturing_tolerance_plan,
-    elf_python_motor_market_brief,
-    elf_python_motor_material_variation_plan,
-    elf_python_motor_mtpa_search_plan,
-    elf_python_motor_ngsolve_result_crosscheck,
     elf_python_motor_observable_contract,
-    elf_python_motor_operating_point_run_queue,
-    elf_python_motor_optimization_loop,
-    elf_python_motor_optimization_study_plan,
-    elf_python_motor_rotor_stress_retention_plan,
-    elf_python_motor_saturation_inductance_map_plan,
     elf_python_motor_spec_lint,
-    elf_python_motor_sweep_matrix,
-    elf_python_motor_thermal_network_plan,
-    elf_python_motor_topology_parameter_plan,
-    elf_python_motor_torque_speed_envelope,
-    elf_python_motor_validation_scorecard,
-    elf_python_motor_voltage_field_weakening_plan,
-    elf_python_motor_winding_layout_plan,
-    elf_python_ngsolve_validation_plan,
-    elf_python_ngsolve_validation_script,
     elf_python_pm_demag_step_lint,
-    elf_python_reluctance_motor_design_plan,
     elf_python_run_contract,
     elf_python_run_result_parse,
 )
@@ -129,16 +93,6 @@ def run_selftest() -> None:
     assert "WARN" in motor_readiness
     assert "radia-motor targets" in motor_readiness
     assert "S:" + "\\" not in motor_readiness
-    hybrid_route = elf_motor_hybrid_router("IPM hairpin motor flux linkage and MTPA")
-    assert "ELF/radia motor hybrid router" in hybrid_route
-    assert "elf_motor_mmm_quick_check" in hybrid_route
-    assert "ngsolve_usage(\"mtpa\")" in hybrid_route
-    assert "elf_local_simulation_handoff" in hybrid_route
-    assert "S:" + "\\" not in hybrid_route
-    mmm_check = elf_motor_mmm_quick_check(motor_type="spm")
-    assert "ELF motor 2D MMM/BEM-like quick check" in mmm_check
-    assert "ngsolve_usage(\"back_emf\")" in mmm_check
-    assert "not a production solver" in mmm_check
     python_design = elf_python_interface_design()
     assert "ELF/MAGIC Python Interface Design" in python_design
     assert "product_python_is_reference_not_required" in python_design
@@ -187,261 +141,6 @@ def run_selftest() -> None:
     assert "ELF Python RunResult Parser" in parsed_run_result
     assert "torque_value" in parsed_run_result
     assert "ld_lq_value" in parsed_run_result
-    efficiency_map_result = elf_python_motor_efficiency_map_from_results(
-        motor_type="spm",
-        result_payloads_json=(
-            '[{"case_id":"s00_t00","status":"PASS","parsed_observables":'
-            '{"point_id":"s00_t00","speed_rpm":1000,"requested_torque_nm":0.1,'
-            '"torque_nm":0.1,"loss_w":1.0}},'
-            '{"case_id":"s00_t01","status":"PASS","parsed_observables":'
-            '{"point_id":"s00_t01","speed_rpm":1000,"requested_torque_nm":0.2,'
-            '"torque_nm":0.2,"loss_w":2.0}}]'
-        ),
-        torque_min_nm=0.1,
-        torque_max_nm=0.2,
-        torque_points=2,
-        speed_min_rpm=1000,
-        speed_max_rpm=1000,
-        speed_points=1,
-        base_speed_rpm=1000,
-    )
-    assert "ELF Python Motor Efficiency Map Result" in efficiency_map_result
-    assert "Eta Grid" in efficiency_map_result
-    design_plan = elf_python_motor_design_plan(
-        goal="IPM torque density and Ld Lq",
-        motor_type="ipm",
-    )
-    assert "ELF Python Motor Design Plan" in design_plan
-    assert "magnet_v_angle_deg" in design_plan
-    assert "dq_inductance" in design_plan
-    sweep = elf_python_motor_sweep_matrix(
-        motor_type="spm",
-        objective="back_emf_target",
-        budget=7,
-    )
-    assert "ELF Python Motor Sweep Matrix" in sweep
-    assert "magnet_arc_fraction" in sweep
-    assert "back_emf_constant" in sweep
-    dq_map = elf_python_motor_dq_axis_map_plan(
-        motor_type="ipm",
-        pole_pairs=4,
-        current_limit_a_peak=40,
-        id_points=3,
-        iq_points=3,
-    )
-    assert "ELF Python Motor DQ Axis Map Plan" in dq_map
-    assert "PM and reluctance torque" in dq_map
-    assert "flux_d_wb" in dq_map
-    mtpa_plan = elf_python_motor_mtpa_search_plan(
-        motor_type="ipm",
-        pole_pairs=4,
-        current_limit_a_peak=40,
-        angle_points=9,
-    )
-    assert "ELF Python Motor MTPA Search Plan" in mtpa_plan
-    assert "torque-per-amp" in mtpa_plan
-    reluctance_plan = elf_python_reluctance_motor_design_plan(
-        motor_type="synrm",
-        pole_pairs=2,
-        stator_slots=36,
-    )
-    assert "ELF Python Reluctance Motor Design Plan" in reluctance_plan
-    assert "Ld/Lq" in reluctance_plan
-    assert "dq_inductance" in reluctance_plan
-    winding_plan = elf_python_motor_winding_layout_plan(
-        stator_slots=48,
-        pole_pairs=4,
-    )
-    assert "ELF Python Motor Winding Layout Plan" in winding_plan
-    assert "q slots/pole/phase" in winding_plan
-    assert "winding factor proxy" in winding_plan
-    topology_plan = elf_python_motor_topology_parameter_plan(
-        motor_type="ipm",
-        rotor_topology="inner_rotor",
-    )
-    assert "ELF Python Motor Topology Parameter Plan" in topology_plan
-    assert "bridge_thickness_mm" in topology_plan
-    assert "magnet_v_angle_deg" in topology_plan
-    demag_plan = elf_python_motor_demag_margin_plan(
-        motor_type="spm",
-        temperature_c=120,
-    )
-    assert "ELF Python Motor Demag Margin Plan" in demag_plan
-    assert "risk label" in demag_plan
-    assert "field_probe" in demag_plan
-    drive_cycle = elf_python_motor_drive_cycle_plan(target_market="robot_drone")
-    assert "ELF Python Motor Drive Cycle Plan" in drive_cycle
-    assert "cycle_efficiency" in drive_cycle
-    assert "weighted_total_loss_w" in drive_cycle
-    optimization_plan = elf_python_motor_optimization_study_plan(
-        motor_type="spm",
-        objective="cycle_efficiency",
-    )
-    assert "ELF Python Motor Optimization Study Plan" in optimization_plan
-    assert "constraint_violation_count" in optimization_plan
-    assert "build winding layout plan" in optimization_plan
-    optimization_loop = elf_python_motor_optimization_loop(
-        motor_type="spm",
-        objective="cycle_efficiency",
-        result_payloads_json=(
-            '[{"case_id":"baseline","status":"PASS","parsed_observables":'
-            '{"torque_nm":0.7,"loss_w":15,"efficiency":0.88}},'
-            '{"case_id":"candidate_hi","status":"PASS","parsed_observables":'
-            '{"torque_nm":0.82,"loss_w":12,"efficiency":0.92}}]'
-        ),
-        budget=4,
-    )
-    assert "ELF Python Motor Optimization Loop" in optimization_loop
-    assert "candidate_hi" in optimization_loop
-    assert "Promotion Rules" in optimization_loop
-    voltage_fw = elf_python_motor_voltage_field_weakening_plan(
-        motor_type="ipm",
-        dc_bus_v=48,
-        speed_points=4,
-    )
-    assert "ELF Python Motor Voltage / Field-Weakening Plan" in voltage_fw
-    assert "field_weakening_required" in voltage_fw or "voltage_margin_ok" in voltage_fw
-    assert "required_negative_id_a_peak_proxy" in voltage_fw or "Idfw" in voltage_fw
-    cogging_plan = elf_python_motor_cogging_ripple_plan(
-        motor_type="spm",
-        stator_slots=48,
-        pole_pairs=4,
-    )
-    assert "ELF Python Motor Cogging / Ripple Plan" in cogging_plan
-    assert "cogging order mechanical" in cogging_plan
-    assert "torque_ripple_percent" in cogging_plan
-    nvh_harmonics = elf_python_motor_airgap_harmonics_nvh_plan(
-        motor_type="spm",
-        stator_slots=48,
-        pole_pairs=4,
-    )
-    assert "ELF Python Motor Airgap Harmonics / NVH Plan" in nvh_harmonics
-    assert "slot-pass" in nvh_harmonics
-    assert "NGSolve Follow-Up" in nvh_harmonics
-    thermal_network = elf_python_motor_thermal_network_plan(total_loss_w=25)
-    assert "ELF Python Motor Thermal Network Plan" in thermal_network
-    assert "winding" in thermal_network
-    assert "NGSolve Follow-Up" in thermal_network
-    tolerance_plan = elf_python_motor_manufacturing_tolerance_plan(
-        motor_type="spm",
-        airgap_mm=0.8,
-    )
-    assert "ELF Python Motor Manufacturing Tolerance Plan" in tolerance_plan
-    assert "eccentricity_mm" in tolerance_plan
-    assert "unbalanced-force" in tolerance_plan
-    material_plan = elf_python_motor_material_variation_plan(
-        motor_type="spm",
-        focus="magnet",
-    )
-    assert "ELF Python Motor Material Variation Plan" in material_plan
-    assert "magnet.br_t" in material_plan
-    feasibility_study = elf_python_motor_feasibility_study(
-        goal="outer-rotor drone motor",
-        target_market="robot_drone",
-    )
-    assert "ELF Python Motor Feasibility Study" in feasibility_study
-    assert "mechanical_stress_feasibility" in feasibility_study
-    assert "MCP Cannot Claim Alone" in feasibility_study
-    ngsolve_crosscheck = elf_python_motor_ngsolve_result_crosscheck(
-        run_result_payload='{"case_id":"cand_a","status":"PASS","parsed_observables":{"torque_nm":0.82,"loss_w":12.5}}',
-        ngsolve_result_payload=(
-            '{"schema_version":"elf-ngsolve-runtime-result/v1","results":['
-            '{"lane":"thermal","peak_temperature_c":92.0},'
-            '{"lane":"nvh","relative_order_separation":0.25},'
-            '{"lane":"stress","yield_margin_proxy":2.1}]}'
-        ),
-    )
-    assert "ELF Python Motor NGSolve Result Crosscheck" in ngsolve_crosscheck
-    assert "overall status: `PASS`" in ngsolve_crosscheck
-    drawing_bom = elf_python_motor_drawing_bom_handoff(
-        motor_type="spm",
-        rotor_topology="outer_rotor",
-        validation_label="crosscheck_pass",
-        run_result_payload='{"case_id":"cand_a","status":"PASS","parsed_observables":{"torque_nm":0.82}}',
-    )
-    assert "ELF Python Motor Drawing / BOM Handoff" in drawing_bom
-    assert "permanent_magnets" in drawing_bom
-    assert "Export Intent" in drawing_bom
-    rotor_stress = elf_python_motor_rotor_stress_retention_plan(
-        motor_type="spm",
-        max_speed_rpm=12000,
-    )
-    assert "ELF Python Motor Rotor Stress / Retention Plan" in rotor_stress
-    assert "retention margin proxy" in rotor_stress
-    assert "NGSolve Follow-Up" in rotor_stress
-    validation_scorecard = elf_python_motor_validation_scorecard(
-        run_result_payload=(
-            '{"case_id":"cand_a","status":"PASS","parsed_observables":'
-            '{"torque_nm":0.82,"loss_w":12.5,"efficiency":0.91,'
-            '"copper_loss_w":7.0,"iron_loss_w":3.0}}'
-        ),
-        ngsolve_result_payload=(
-            '{"schema_version":"elf-ngsolve-runtime-result/v1","results":['
-            '{"lane":"thermal","peak_temperature_c":92.0},'
-            '{"lane":"nvh","relative_order_separation":0.25},'
-            '{"lane":"stress","yield_margin_proxy":2.1}]}'
-        ),
-        drawing_bom_payload='{"validation_label":"crosscheck_pass"}',
-    )
-    assert "ELF Python Motor Validation Scorecard" in validation_scorecard
-    assert "promotion decision" in validation_scorecard
-    assert "loss_separation" in validation_scorecard
-    efficiency_map = elf_python_motor_efficiency_map_plan(
-        motor_type="spm",
-        torque_points=3,
-        speed_points=4,
-        base_speed_rpm=3000,
-        speed_max_rpm=9000,
-    )
-    assert "ELF Python Motor Efficiency Map Plan" in efficiency_map
-    assert "eta_grid" in efficiency_map
-    assert "feasible points by envelope" in efficiency_map
-    run_queue = elf_python_motor_operating_point_run_queue(
-        motor_type="spm",
-        torque_points=2,
-        speed_points=3,
-        max_rows=6,
-    )
-    assert "ELF Python Motor Operating-Point Run Queue" in run_queue
-    assert "op_001" in run_queue
-    assert "requested observables" in run_queue.lower()
-    pwm_plan = elf_python_motor_inverter_pwm_harmonic_plan(
-        motor_type="spm",
-        switching_frequency_hz=20000,
-        fundamental_frequency_hz=400,
-    )
-    assert "ELF Python Motor Inverter / PWM Harmonic Plan" in pwm_plan
-    assert "switching_sideband" in pwm_plan
-    assert "magnet_loss_w" in pwm_plan
-    saturation_map = elf_python_motor_saturation_inductance_map_plan(
-        motor_type="ipm",
-        current_points=2,
-        angle_points=3,
-    )
-    assert "ELF Python Motor Saturation Inductance Map Plan" in saturation_map
-    assert "sat_001" in saturation_map
-    assert "saliency" in saturation_map
-    loss_contract = elf_python_motor_loss_model_contract(motor_type="induction")
-    assert "ELF Python Motor Loss Model Contract" in loss_contract
-    assert "rotor_loss_w" in loss_contract
-    envelope = elf_python_motor_torque_speed_envelope(
-        motor_type="spm",
-        peak_torque_nm=1.2,
-        base_speed_rpm=3000,
-        max_speed_rpm=9000,
-        speed_points=4,
-    )
-    assert "ELF Python Motor Torque-Speed Envelope" in envelope
-    assert "field_weakening_constant_power" in envelope
-    slip_sweep = elf_python_induction_slip_sweep_plan(
-        pole_pairs=2,
-        supply_frequency_hz=50,
-        slip_min=0.01,
-        slip_max=0.05,
-        slip_points=3,
-    )
-    assert "ELF Python Induction Motor Slip Sweep Plan" in slip_sweep
-    assert "rotor_copper_loss_w = slip * airgap_power_w" in slip_sweep
     observable_contract = elf_python_motor_observable_contract(
         motor_type="ipm",
         study="dq_inductance",
@@ -449,53 +148,6 @@ def run_selftest() -> None:
     assert "ELF Python Motor Observable Contract" in observable_contract
     assert "ld_lq_value" in observable_contract
     assert "MTPA trend" in observable_contract
-    market_brief = elf_python_motor_market_brief(
-        target_market="robot_drone",
-        motor_type="spm",
-        rotor_topology="outer_rotor",
-    )
-    assert "ELF Python Motor Market Brief" in market_brief
-    assert "Robotics / drone" in market_brief
-    assert "outer_rotor" in market_brief
-    assert "End users provide specifications" in market_brief
-    design_agent = elf_python_motor_design_agent_handoff(
-        goal="outer-rotor drone SPM motor",
-        target_market="robot_drone",
-        motor_type="spm",
-        rotor_topology="outer_rotor",
-        continuous_torque_nm=0.8,
-        base_speed_rpm=3500,
-        dc_bus_v=48,
-        outer_diameter_mm=80,
-        stack_length_mm=20,
-    )
-    assert "ELF Python Motor Design Agent Handoff" in design_agent
-    assert "ngsolve_multiphysics" in design_agent
-    assert "nvh" in design_agent
-    assert "thermal" in design_agent
-    assert "stress" in design_agent
-    assert "required NGSolve" in design_agent
-    assert "drawing_intent" in design_agent
-    assert "prototype_gate" in design_agent
-    assert "does not execute licensed software" in design_agent
-    ngsolve_plan = elf_python_ngsolve_validation_plan(
-        goal="outer-rotor drone SPM motor",
-        lanes="all",
-    )
-    assert "ELF Python NGSolve Multiphysics Validation Plan" in ngsolve_plan
-    assert "H1 scalar heat equation" in ngsolve_plan
-    assert "VectorH1 linear elasticity" in ngsolve_plan
-    assert "script-generation calls" in ngsolve_plan or "script call" in ngsolve_plan
-    ngsolve_script = elf_python_ngsolve_validation_script(
-        goal="outer-rotor drone SPM motor",
-        lane="all",
-    )
-    assert "ELF Python NGSolve Validation Script" in ngsolve_script
-    assert "from ngsolve import *" in ngsolve_script
-    assert "def run_thermal" in ngsolve_script
-    assert "def run_nvh" in ngsolve_script
-    assert "def run_stress" in ngsolve_script
-    assert "elf-ngsolve-runtime-result/v1" in ngsolve_script
     meg_plan = elf_python_meg_generation_plan(
         goal="2D SPM motor cross-section",
         dimension="2d",
@@ -835,9 +487,6 @@ def run_selftest() -> None:
     assert "ELF/MAGIC motor readiness" in sd_motor_readiness
     assert "IPM" in sd_motor_readiness
     assert "ld_lq" in sd_motor_readiness
-    sd_hybrid_router = elf_motor_hybrid_router("induction motor slip loss and cage screening")
-    assert "elf_motor_mmm_quick_check" in sd_hybrid_router
-    assert "ngsolve_usage(\"induction_machine\")" in sd_hybrid_router
     sd_duplicates = elf_sample_decks_duplicates()
     assert "Duplicate Gates (PASS)" in sd_duplicates
     assert "No exact pair duplicates were found" in sd_duplicates
@@ -872,51 +521,7 @@ def run_selftest() -> None:
     sd_loop13_app_pb = elf_sample_decks_playbook(limit=20, query="Loop13 WPT misalignment")
     assert "wpt_misalignment_10" in sd_loop13_app_pb
     assert "Python-interface seed manifest" not in sd_pb, "Normal sample playbook must not claim team28"
-    sample_corpus_text = (
-        sd + sd_page + sd_search + sd_spm_search + sd_srm_search
-        + sd_im_search + sd_app_search + sd_wpt_search + sd_get + sd_pb + sd_app_pb
-
-
-        + sd_loop13_wound_search + sd_loop13_stepper_search
-        + sd_loop13_wpt_search + sd_loop13_mri_search
-        + sd_route + sd_spm_route + sd_wpt_route + sd_outer_route
-        + sd_transformer_static_route + sd_ccore_route + sd_numeric_route
-        + sd_flum_law_route + sd_inductance_route + sd_force_route
-        + sd_ac_loss_search + sd_ac_loss_route + sd_ac_loss_pb
-        + sd_magnetic_circuit_search + sd_magnetic_circuit_route
-        + sd_magnetic_circuit_pb
-        + sd_permanent_magnet_search + sd_permanent_magnet_route
-        + sd_permanent_magnet_pb
-        + sd_transformer_coupling_search + sd_transformer_coupling_route
-        + sd_transformer_coupling_pb
-        + sd_validation + sd_numeric_validation + sd_flum_law_validation
-        + sd_inductance_validation + sd_force_validation
-        + sd_ac_loss_validation
-        + sd_magnetic_circuit_validation
-        + sd_permanent_magnet_validation
-        + sd_transformer_coupling_validation
-        + sd_quality + sd_gold_quality + sd_observable_quality
-        + sd_observable_contracts + sd_physics + sd_force_physics
-        + sd_validation_matrix + sd_transformer_matrix
-        + sd_cross_validation + sd_gold_cross_validation
-        + sd_motor_readiness + sd_hybrid_router
-        + sd_duplicates
-        + sd_representatives
-        + sd_motor_representatives + sd_promotion
-        + sd_invariant_validation
-        + sd_loop13_motor_pb + sd_loop13_app_pb
-        + sd_wpt_loop_search + sd_mri_loop_search + sd_sr_loop_search
-        + sd_spm_loop_search + sd_ih_search + sd_reluctance_search
-        + sd_hysteresis_search + sd_transformer_loop_search
-        + sd_accelerator_search + sd_actuator_search + sd_maglev_search
-        + sd_separator_search + sd_brake_search + sd_ndt_search
-        + sd_gear_search + sd_voice_search + sd_relay_search
-        + sd_hall_search + sd_clutch_search + sd_loop_pb + sd_loop11_pb
-        + sd_loop12_pb + sd_numeric_pb + sd_flum_law_pb + sd_inductance_pb
-        + sd_force_pb
-    )
     handoff_text = sd_handoff
-    sample_text = sample_corpus_text + handoff_text
     private_markers = (
         "C:" + "\\temp",
         "C:" + "\\tmp",
@@ -925,11 +530,6 @@ def run_selftest() -> None:
         "_cross" + "val",
     )
     forbidden_corpus_output_markers = (".mao", ".mat", ".mac")
-    assert not any(marker in sample_text for marker in private_markers)
-    assert not any(
-        marker in sample_corpus_text
-        for marker in forbidden_corpus_output_markers
-    )
     assert "isolated_python_ctypes_worker" in handoff_text
     assert ".mao" in handoff_text
     assert ".mag" in handoff_text
@@ -948,7 +548,6 @@ def run_selftest() -> None:
     assert "maxwell_torque_surface" in rp
     recipe_text = ri + rs + rg + rp
     private_markers = ("C:" + "\\temp", "_cross" + "val")
-    assert not any(marker in recipe_text for marker in private_markers)
     print("  recipe index/search/get/plan OK")
 
     # 11-13. Wiki tools

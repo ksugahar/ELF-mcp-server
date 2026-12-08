@@ -75,19 +75,7 @@ LAYERED_ARCHITECTURE: list[dict[str, Any]] = [
             "MotorSpec / MaterialSpec / WindingSpec / StudySpec dataclasses",
             "DeckBundle containing .mai text, .meg text or reference, and metadata",
             "ObservableRequest for flux linkage, torque, force, field, loss, and status",
-            "DQAxisMapPlan, MTPASearchPlan, ReluctanceMotorDesignPlan, "
-            "EfficiencyMapPlan, LossModelContract, TorqueSpeedEnvelope, "
-            "InductionSlipSweepPlan, WindingLayoutPlan, "
-            "TopologyParameterPlan, DemagMarginPlan, DriveCyclePlan, "
-            "OptimizationStudyPlan, VoltageFieldWeakeningPlan, "
-            "CoggingRipplePlan, AirgapHarmonicsNVHPlan, ThermalNetworkPlan, "
-            "ManufacturingTolerancePlan, MaterialVariationPlan, "
-            "FeasibilityStudy, OperatingPointRunQueue, "
-            "InverterPWMHarmonicPlan, SaturationInductanceMapPlan, "
-            "RotorStressRetentionPlan, RunResultParser, RunResultPathParser, "
-            "EfficiencyMapResult, OptimizationLoop, "
-            "NGSolveResultCrosscheck, DrawingBOMHandoff, and "
-            "MotorValidationScorecard",
+            "RunResultParser and RunResultPathParser",
             "RunRequest / RunResult JSON-compatible contracts",
         ],
     },
@@ -114,14 +102,11 @@ LAYERED_ARCHITECTURE: list[dict[str, Any]] = [
             "families, Python schemas, validation expectations, and a local "
             "runner contract. Its guarded product tools execute fixed MOME/FIEL "
             "workflows through an isolated Python ctypes worker; open validation "
-            "scripts remain separate."
+            "work remains separate."
         ),
         "artifacts": [
             "elf_product_detect() / elf_product_case_check(...) / elf_product_run(...) ctypes workflow",
             "elf_python_interface_design(topic)",
-            "elf_python_ngsolve_validation_plan(goal)",
-            "elf_python_ngsolve_validation_script(goal)",
-            "elf_motor_hybrid_router(goal)",
             "elf_local_simulation_handoff(goal)",
             "elf_sample_decks_validation_matrix(quantity)",
         ],
@@ -137,8 +122,6 @@ LAYERED_ARCHITECTURE: list[dict[str, Any]] = [
             "observable contract checks",
             "physics quantity labels",
             "AGE validation targets",
-            "NGSolve thermal/NVH/stress validation scripts",
-            "MMM quick checks",
             "public sample quality labels",
         ],
     },
@@ -206,207 +189,6 @@ MOTOR_SCHEMA: dict[str, Any] = {
             "convergence_status",
         ],
     },
-    "DQAxisMapPlan": {
-        "required": [
-            "id_axis_a_peak",
-            "iq_axis_a_peak",
-            "current_limit_a_peak",
-            "pm_torque_nm_proxy",
-            "reluctance_torque_nm_proxy",
-            "total_torque_nm_proxy",
-        ],
-    },
-    "MTPASearchPlan": {
-        "required": [
-            "current_angle_axis_deg_from_q_axis",
-            "torque_per_amp_proxy",
-            "best_proxy_point",
-            "local_runner_sequence",
-        ],
-    },
-    "ReluctanceMotorDesignPlan": {
-        "required": [
-            "motor_type",
-            "saliency_targets",
-            "dq_axis_map_plan",
-            "mtpa_search_plan",
-            "aligned_unaligned_inductance_checks",
-        ],
-    },
-    "EfficiencyMapPlan": {
-        "required": [
-            "torque_axis_nm",
-            "speed_axis_rpm",
-            "operating_points",
-            "loss_model_contract",
-            "postprocess_outputs",
-        ],
-    },
-    "EfficiencyMapResult": {
-        "required": [
-            "map_axes",
-            "eta_grid",
-            "total_loss_w_grid",
-            "torque_error_nm_grid",
-            "best_efficiency_point",
-            "coverage",
-            "quality_gate_results",
-        ],
-    },
-    "InductionSlipSweepPlan": {
-        "required": [
-            "pole_pairs",
-            "supply_frequency_hz",
-            "slip_axis",
-            "synchronous_speed_rpm",
-            "operating_points",
-        ],
-    },
-    "WindingLayoutPlan": {
-        "required": [
-            "stator_slots",
-            "pole_pairs",
-            "slots_per_pole_per_phase",
-            "slot_electrical_angle_deg",
-            "coil_pitch_slots",
-            "winding_factors",
-            "slot_table",
-        ],
-    },
-    "TopologyParameterPlan": {
-        "required": [
-            "motor_type",
-            "rotor_topology",
-            "outer_diameter_mm",
-            "stack_length_mm",
-            "parameters",
-            "geometry_regions",
-        ],
-    },
-    "DemagMarginPlan": {
-        "required": [
-            "temperature_c",
-            "br_hot_t_proxy",
-            "hcj_ka_m",
-            "id_min_a_peak",
-            "risk_label",
-            "required_observables",
-        ],
-    },
-    "DriveCyclePlan": {
-        "required": [
-            "target_market",
-            "operating_points",
-            "weighted_outputs",
-            "quality_gates",
-        ],
-    },
-    "OptimizationStudyPlan": {
-        "required": [
-            "objective",
-            "budget",
-            "design_variables",
-            "constraints",
-            "ranking_outputs",
-            "workflow",
-        ],
-    },
-    "VoltageFieldWeakeningPlan": {
-        "required": [
-            "dc_bus_v",
-            "current_limit_a_peak",
-            "dq_parameters",
-            "rows",
-            "required_observables",
-        ],
-    },
-    "CoggingRipplePlan": {
-        "required": [
-            "stator_slots",
-            "poles",
-            "cogging_order_mechanical",
-            "mitigation_variables",
-            "parser_keys",
-        ],
-    },
-    "AirgapHarmonicsNVHPlan": {
-        "required": [
-            "mechanical_force_orders",
-            "speed_rows",
-            "required_observables",
-            "ngsolve_follow_up",
-        ],
-    },
-    "ThermalNetworkPlan": {
-        "required": [
-            "total_loss_w",
-            "nodes",
-            "required_inputs",
-            "ngsolve_follow_up",
-        ],
-    },
-    "ManufacturingTolerancePlan": {
-        "required": [
-            "airgap_mm",
-            "production_intent",
-            "tolerance_variables",
-            "doe_rows",
-            "required_observables",
-        ],
-    },
-    "MaterialVariationPlan": {
-        "required": [
-            "focus",
-            "variables",
-            "recommended_observables",
-            "study_rules",
-        ],
-    },
-    "FeasibilityStudy": {
-        "required": [
-            "goal",
-            "production_intent",
-            "lanes",
-            "extra_quality_gates",
-            "mcp_can_do",
-            "mcp_cannot_claim_alone",
-        ],
-    },
-    "OperatingPointRunQueue": {
-        "required": [
-            "run_rows",
-            "requested_observables",
-            "parser_keys",
-            "quality_gates",
-        ],
-    },
-    "InverterPWMHarmonicPlan": {
-        "required": [
-            "modulation",
-            "switching_frequency_hz",
-            "harmonic_rows",
-            "required_observables",
-            "validation_routes",
-        ],
-    },
-    "SaturationInductanceMapPlan": {
-        "required": [
-            "current_axis_a_peak",
-            "angle_axis_deg_from_q_axis",
-            "map_rows",
-            "parser_keys",
-            "quality_gates",
-        ],
-    },
-    "RotorStressRetentionPlan": {
-        "required": [
-            "max_speed_rpm",
-            "tip_speed_m_s",
-            "hoop_stress_mpa_proxy",
-            "retention_margin_proxy",
-            "ngsolve_follow_up",
-        ],
-    },
     "RunResultParser": {
         "required": [
             "case_id",
@@ -423,48 +205,6 @@ MOTOR_SCHEMA: dict[str, Any] = {
             "parsed_results",
             "combined_observables",
             "warnings",
-        ],
-    },
-    "OptimizationLoop": {
-        "required": [
-            "ranked_candidates",
-            "best_candidate",
-            "next_run_rows",
-            "promotion_rules",
-        ],
-    },
-    "NGSolveResultCrosscheck": {
-        "required": [
-            "overall_status",
-            "run_result_status",
-            "lane_checks",
-            "next_actions",
-        ],
-    },
-    "DrawingBOMHandoff": {
-        "required": [
-            "drawing_views",
-            "key_dimensions",
-            "bom",
-            "winding_summary",
-            "quality_gates",
-        ],
-    },
-    "MotorValidationScorecard": {
-        "required": [
-            "overall_status",
-            "score",
-            "gate_results",
-            "promotion_decision",
-            "next_actions",
-        ],
-    },
-    "NGSolveValidationSpec": {
-        "lanes": ["thermal", "nvh", "stress"],
-        "required_after_runresult": [
-            "loss inputs for thermal validation",
-            "torque-ripple/cogging/force-order inputs for NVH validation",
-            "speed/material/rotor-radius inputs for stress validation",
         ],
     },
 }
@@ -505,20 +245,9 @@ VALIDATION_GATES: list[dict[str, Any]] = [
         "gate": "independent_physics_cross_check",
         "scope": "public route plus local/private numeric result",
         "checks": [
-            "sign and scale pass MMM quick check",
             "AGE target is selected for the motor family",
             "trend checks pass for current, angle, frequency, or slip sweep",
             "deviation is reported as a quality label, not hidden",
-        ],
-    },
-    {
-        "gate": "ngsolve_multiphysics_validation",
-        "scope": "public script plus local numeric inputs",
-        "checks": [
-            "thermal rise is solved in an NGSolve H1 heat model",
-            "NVH order separation is checked with an NGSolve modal proxy",
-            "rotor stress margin is checked with an NGSolve VectorH1 elasticity model",
-            "generated scripts do not call product solvers or product DLLs",
         ],
     },
 ]
@@ -652,7 +381,7 @@ ROADMAP: list[dict[str, Any]] = [
         "deliverables": [
             "SPM/IPM/PMa-SynRM/BLDC/line-start PM/deep-bar IM/flux-switching/Vernier/transverse-flux/slotless/claw-pole/commutator routing",
             "AGE validation target selection",
-            "MMM quick-check trend labels",
+            "trend labels from local results",
             "MCP prompt-to-runner orchestration",
         ],
     },
@@ -707,10 +436,8 @@ def build_python_interface_design(topic: str = "overview") -> dict[str, Any]:
     if key in {"overview", "mcp_routing"}:
         data["recommended_mcp_calls"] = [
             'elf_python_interface_design("motor_api")',
-            'elf_motor_hybrid_router("SPM back EMF and torque ripple")',
             'elf_local_simulation_handoff("IPM torque angle sweep")',
             'elf_sample_decks_validation_matrix(quantity="motor")',
-            'elf_motor_mmm_quick_check(motor_type="spm")',
         ]
     if key in {"overview", "vendor_proposal"}:
         data["vendor_proposal"] = VENDOR_PROPOSAL

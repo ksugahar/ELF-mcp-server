@@ -69,12 +69,6 @@ def _validation_counts(families: dict[str, dict[str, Any]]) -> dict[str, dict[st
     return counts
 
 
-def validation_level_counts() -> dict[str, dict[str, Any]]:
-    """Return validation-level counts for all public sample families."""
-    families = load_validated_manifest().get("families", {})
-    return _validation_counts(families)
-
-
 def build_publication_batch_summary() -> dict[str, Any]:
     """Return public-safe 100-case checkpoint metadata."""
     batches = load_publication_batches()

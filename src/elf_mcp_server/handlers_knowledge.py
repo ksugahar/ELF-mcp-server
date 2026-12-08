@@ -19,8 +19,6 @@ from .sample_decks import (
     build_duplicate_audit,
     build_local_simulation_handoff,
     build_mcp_readiness,
-    build_motor_hybrid_router,
-    build_motor_mmm_quick_check,
     build_motor_readiness,
     build_quality_summary,
     build_observable_contract_summary,
@@ -33,8 +31,6 @@ from .sample_decks import (
     format_duplicate_audit,
     format_local_simulation_handoff,
     format_mcp_readiness,
-    format_motor_hybrid_router,
-    format_motor_mmm_quick_check,
     format_motor_readiness,
     format_observable_contract_summary,
     format_validation_matrix,
@@ -96,90 +92,6 @@ def elf_motor_readiness(family: str = "") -> str:
         labels, validation-depth gaps, and radia-motor strengthening targets.
     """
     return format_motor_readiness(build_motor_readiness(family=family or None))
-
-
-@mcp.tool()
-def elf_motor_hybrid_router(goal: str) -> str:
-    """
-    Route a motor goal across ELF decks, radia AGE validation, and MMM quick checks.
-
-    This is the public MCP dispatch layer for the hybrid workflow:
-    ELF/MAGIC public `.mai/.meg` decks for product-input authoring, radia-motor's
-    2D MMM/BEM-like quick check for first-order sign/scale sanity, NGSolve AGE
-    for independent physics validation, and a user-local ELF/MAGIC runner for
-    product solves. It does not execute any solver.
-
-    Args:
-        goal: Natural-language motor goal such as "SPM back-EMF",
-            "IPM hairpin MTPA", "induction motor slip loss", or
-            "SRM reluctance torque".
-
-    Returns:
-        Markdown dispatch plan with deck routes, radia-motor quick-check calls,
-        AGE validation targets, and local ELF/MAGIC handoff.
-    """
-    return format_motor_hybrid_router(build_motor_hybrid_router(goal))
-
-
-@mcp.tool()
-def elf_motor_mmm_quick_check(
-    motor_type: str = "spm",
-    pole_pairs: int = 4,
-    airgap_radius_m: float = 0.05,
-    stack_length_m: float = 0.05,
-    airgap_m: float = 1.0e-3,
-    turns_per_phase: float = 50.0,
-    phase_current_a: float = 10.0,
-    electrical_angle_deg: float = 0.0,
-    magnet_br_t: float = 1.2,
-    magnet_thickness_m: float = 3.0e-3,
-    magnet_arc_fraction: float = 0.75,
-    saliency_ratio_lq_over_ld: float = 1.5,
-    slip_hz: float = 5.0,
-) -> str:
-    """
-    Public-safe 2D MMM/BEM-like motor quick check.
-
-    This is a first-order magnetic-circuit style evaluator for sign/scale
-    sanity checks before local ELF/MAGIC product runs or NGSolve AGE validation.
-    It estimates PM flux linkage, back-EMF constant, dq torque proxy, and an
-    induction slip-loss proxy. It does not execute ELF/MAGIC or NGSolve.
-
-    Args:
-        motor_type: "spm", "ipm", "induction", "srm", "synrm",
-            "hysteresis", etc.
-        pole_pairs: Number of pole pairs.
-        airgap_radius_m: Air-gap radius in meters.
-        stack_length_m: Active stack length in meters.
-        airgap_m: Mechanical air gap in meters.
-        turns_per_phase: Effective series turns per phase.
-        phase_current_a: Peak phase current.
-        electrical_angle_deg: Electrical current angle from q-axis convention.
-        magnet_br_t: PM remanence in tesla.
-        magnet_thickness_m: Magnet thickness in meters.
-        magnet_arc_fraction: Fraction of pole pitch covered by magnet.
-        saliency_ratio_lq_over_ld: Lq/Ld proxy for IPM/SynRM/SRM checks.
-        slip_hz: Slip frequency for induction-machine proxy checks.
-
-    Returns:
-        Markdown quick-check report and AGE validation route.
-    """
-    result = build_motor_mmm_quick_check(
-        motor_type=motor_type,
-        pole_pairs=pole_pairs,
-        airgap_radius_m=airgap_radius_m,
-        stack_length_m=stack_length_m,
-        airgap_m=airgap_m,
-        turns_per_phase=turns_per_phase,
-        phase_current_a=phase_current_a,
-        electrical_angle_deg=electrical_angle_deg,
-        magnet_br_t=magnet_br_t,
-        magnet_thickness_m=magnet_thickness_m,
-        magnet_arc_fraction=magnet_arc_fraction,
-        saliency_ratio_lq_over_ld=saliency_ratio_lq_over_ld,
-        slip_hz=slip_hz,
-    )
-    return format_motor_mmm_quick_check(result)
 
 
 @mcp.tool()
@@ -741,53 +653,6 @@ def elf_sample_decks_cross_validation(family: str = "", level: str = "") -> str:
         level=level or None,
     )
     return format_cross_validation_summary(summary)
-
-
-@mcp.tool()
-def elf_motor_dual_solver_review_packet(
-    family: str = "application/motor/ipm_interior_pm_10",
-    observable: str = "torque",
-    limit: int = 3,
-) -> str:
-    """Build a public-safe source-deck packet for two independent motor lanes.
-
-    The packet selects public input decks and records the comparison contract;
-    it contains no licensed solver output or benchmark values.
-    """
-
-    limit = max(1, min(int(limit), 10))
-    cards = build_sample_deck_cards(limit=limit, family=family or None)
-    selected = [
-        {
-            "family": card.get("family", ""),
-            "case": card.get("case", ""),
-            "title": card.get("title", ""),
-            "mai_path": card.get("mai_path", ""),
-            "tags": card.get("tags", []),
-            "validation_level": card.get("validation_level", ""),
-        }
-        for card in cards
-    ]
-    packet = {
-        "schema_version": "motor-source-deck-review-packet/v2",
-        "family_filter": family,
-        "observable_id": str(observable or "").strip(),
-        "selected_decks": selected,
-        "required_lanes": ["ngsolve_age"],
-        "required_result_fields": [
-            "observable_id",
-            "observable_unit",
-            "coordinate_frame",
-            "sign_convention",
-            "solver_version",
-            "run_date_utc",
-            "timing_breakdown_s",
-        ],
-        "acceptance_rule": "both required lanes must be solver-validated for the same observable before MCP learning",
-        "publication_boundary": "public input-deck metadata and comparison contract only; no solver outputs or benchmark values",
-        "status": "ready" if selected and str(observable or "").strip() else "needs_attention",
-    }
-    return json.dumps(packet, ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
