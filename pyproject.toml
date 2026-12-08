@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ELF-mcp-server"
-version = "3.0.0"
+version = "3.0.1"
 description = "MCP server for ELF600 docs, public sample decks, guarded local product-DLL execution through Python ctypes, and Python facade contracts for product input and result handling."
 readme = "README.md"
 license = {text = "BSD-3-Clause"}

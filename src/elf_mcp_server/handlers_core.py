@@ -74,12 +74,10 @@ _TOOL_CATALOG = [
                                     "policy, object vocabulary, call order, "
                                     "deck lint, MEG generation, backend "
                                     "contract, validation, and examples"),
-    ("elf_python_api_schema / motor_spec_lint / deck_lint / pm_demag_step_lint / run_contract / "
-     "meg_generation_plan / 2d_motor_template",
-                            "Typed public Python facade: MotorSpec schema, "
-                            "deck lint, PM demag step lint, local backend contract, MEG "
-                            "generation routing across Cubit, Netgen 2D, "
-                            "and constrained LLM 2D motor templates"),
+    ("elf_python_api_schema / deck_lint / pm_demag_step_lint / run_contract / 2d_motor_template",
+                            "Typed public Python facade: MotorSpec schema, deck lint, "
+                            "PM demag step lint, local backend contract and constrained "
+                            "2D motor templates"),
     ("elf_python_motor_observable_contract / motor_spec_lint",
                             "ELF observable markers, parser keys and MotorSpec checks for a motor deck"),
     ("elf_python_run_result_parse / run_result_parse_path",
@@ -88,8 +86,10 @@ _TOOL_CATALOG = [
                                                 "recipes for choosing ELF "
                                                 "elements, PRE/SOL blocks, "
                                                 "outputs, checks, and pitfalls"),
-    ("elf_project_feature_inventory_contract_gate", "Metadata-only gate for a normalized whole-project feature inventory, route ownership, and digest identity"),
-    ("elf_nonlinear_magnetic_conductor_validation_gate", "Metadata-only, observable-specific convergence gate for same-region nonlinear magnetic conductors"),
+    ("elf_case_list / elf_case_check(case_id, inputs)",
+                            "Run-contract gates and the .meg route planner "
+                            "(case meg_generation_plan: IEmesh is the standard route, "
+                            "Cubit and Netgen 2D are alternatives)"),
     ("elf_wiki_index / search / get", "Public link summaries; vendor page text is not bundled"),
     ("elf_python_index / search / get; elf_python_team28",
                                                   "Public facade-contract summaries plus Python-interface seed manifest"),

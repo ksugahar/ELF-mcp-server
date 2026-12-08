@@ -144,7 +144,7 @@ public boundary. The most useful calls while authoring ELF/MAGIC inputs are:
 - `elf_mcp_readiness()` to check release-quality gates before tag push
 - `elf_motor_readiness()` to inspect motor-specific breadth, validation-depth
   gaps, and radia-motor strengthening targets
-- `elf_nonlinear_magnetic_conductor_validation_gate(summary_json)` to gate
+- `elf_case_check("nonlinear_magnetic_conductor_validation_gate", {"summary_json": ...})` to gate
   mean-B and Joule convergence independently for a same-region nonlinear
   magnetic conductor; a converged mean field cannot certify unconverged loss
 - `elf_sample_decks_validation()` to check the public validation levels,

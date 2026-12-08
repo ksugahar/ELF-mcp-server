@@ -23,7 +23,7 @@ authoring ELF input files, a guarded user-local Python/ctypes product runner,
 and release-readiness gates for MCP maintainers.
 """
 
-__version__ = "3.0.0"
+__version__ = "3.0.1"
 
 from .python_client import ElfClient, ElfRunResult, IEmeshBuilder, MaiBuilder, doctor, suggest_mei_mai_example
 
