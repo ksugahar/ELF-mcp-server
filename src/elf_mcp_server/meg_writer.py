@@ -231,6 +231,44 @@ _HEX_SIGNS = ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
               (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1))
 
 
+def mesh_hygiene(mesh: MegMesh, tol: float = 1e-6) -> dict:
+    """Report coincident nodes (unmerged interfaces) and degenerate elements; neither is an error by itself.
+
+    ``tol`` is in model units. Parts built by separate commands (separate AA/NB blocks) leave
+    one node per part at a shared interface; ``RB(MERGE,eps)`` after selecting all elements and
+    nodes joins them. A degenerate element repeats a node id or has nodes at one position
+    (for example a hexahedron collapsed into a prism).
+    """
+    positions: dict[tuple[int, int, int], list[int]] = {}
+    for node_id, point in mesh.nodes.items():
+        positions.setdefault(tuple(round(c / tol) for c in point), []).append(node_id)
+    shared = [ids for ids in positions.values() if len(ids) > 1]
+    degenerate = []
+    for element in mesh.elements:
+        spots = {tuple(round(c / tol) for c in mesh.nodes[n]) for n in element.nodes}
+        if len(set(element.nodes)) != len(element.nodes) or len(spots) != len(element.nodes):
+            degenerate.append(element.id)
+    warnings = []
+    surplus = sum(len(ids) - 1 for ids in shared)
+    if surplus:
+        warnings.append(
+            f"{surplus} nodes share a position with another node ({len(shared)} positions): separately built parts are not merged. "
+            "To join them, select everything and merge before SPACE: SE(ADD,ALL), SN(ADD,ALL), RB(MERGE,eps). "
+            "A static MAGIC MOME case gave identical results with and without merging; other analyses may need it."
+        )
+    if degenerate:
+        warnings.append(
+            f"{len(degenerate)} elements repeat a node or have nodes at one position (first ids: {degenerate[:5]}); "
+            "a collapsed hexahedron is not a prism - build prisms with a 6-node element."
+        )
+    return {
+        "coincident_nodes": surplus,
+        "coincident_positions": len(shared),
+        "degenerate_elements": len(degenerate),
+        "warnings": warnings,
+    }
+
+
 def _sub(a, b):
     return tuple(x - y for x, y in zip(a, b))
 

@@ -427,6 +427,8 @@ MEI_COMMANDS = """\
 
 **Placement.** BLOCK, CYLSOL, ARCH3 and RINGB are centred on the `AA(O,x,y,z)` point (BLOCK in x, y and z; the cylinder, arch and ring about the z axis through it, and in z). `AA(O,0,0,0)` with `AA(CYLSOL,20,60,...)` spans z = -30 to 30, not 0 to 60. After compiling, check the returned `mesh_summary` bounding boxes against the intended geometry.
 
+**Joining parts.** Parts built by separate commands keep their own nodes at a shared interface. `mesh_summary.hygiene` counts such coincident nodes and degenerate elements. To merge them, put `SE(ADD,ALL)`, `SN(ADD,ALL)` and `RB(MERGE,eps)` before `SPACE`. For a static MAGIC MOME case merging left the result unchanged (checked on an 8-pole motor).
+
 **Rotational copy.** Select the elements (`SE(ADD,M,mid,mid)`), set the axis with `VEC(A,Z)`, then `ME(CPC,t,K)`. Example: one magnet sector `AA(ARCH3,15,20,-15,15,30,1,6,3)` with `VEC(A,Z)`, `SE(ADD,M,2,2)`, `ME(CPC,45,7)` gives eight magnets.
 
 **Magnet direction.** A magnet (`MWL`) is magnetised along its element's node order. A sector made with `AA(ARCH3,...)` points along the circumference. Select it with `SE(ADD,M,mid,mid)` and call `TE(WLR,2)` for radially outward or `TE(WLR,-2)` for inward; the selection is used up by `TE`, so select again before a copy. Alternate poles: one magnet of each direction with different material IDs, then copy both.

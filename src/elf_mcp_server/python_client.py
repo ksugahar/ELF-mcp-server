@@ -22,7 +22,7 @@ from .product_runner import check_product_case, discover_product, run_product_ca
 
 def _mesh_summary(meg_path: Path) -> dict[str, Any] | None:
     """Per element label and group: count and bounding box, in model units, so a placement mistake is visible."""
-    from .meg_writer import read_meg
+    from .meg_writer import mesh_hygiene, read_meg
 
     try:
         mesh = read_meg(meg_path)
@@ -37,7 +37,7 @@ def _mesh_summary(meg_path: Path) -> dict[str, Any] | None:
         low = [round(min(p[i] for p in points), 6) for i in range(3)]
         high = [round(max(p[i] for p in points), 6) for i in range(3)]
         summary[key] = {"elements": len(elements), "bbox_min": low, "bbox_max": high}
-    return {"model_unit_scale": mesh.scale, "groups": summary}
+    return {"model_unit_scale": mesh.scale, "groups": summary, "hygiene": mesh_hygiene(mesh)}
 
 
 def _n(value: float) -> str:

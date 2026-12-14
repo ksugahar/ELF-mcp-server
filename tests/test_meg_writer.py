@@ -547,3 +547,24 @@ def test_cubit_export_rejects_nan_ring_center_without_writing_meg(tmp_path):
                 coil_axes={10: {"circulate": {"axis": "+z", "center": center}}},
             )
         assert not output.exists()
+
+
+def test_mesh_hygiene_reports_coincident_nodes_and_degenerate_elements() -> None:
+    from elf_mcp_server.meg_writer import MegElement, MegMesh, mesh_hygiene
+
+    nodes = {
+        1: (0.0, 0.0, 0.0), 2: (1.0, 0.0, 0.0), 3: (1.0, 1.0, 0.0), 4: (0.0, 1.0, 0.0),
+        5: (0.0, 0.0, 1.0), 6: (1.0, 0.0, 1.0), 7: (1.0, 1.0, 1.0), 8: (0.0, 1.0, 1.0),
+        9: (1.0, 0.0, 0.0),  # sits where node 2 is
+    }
+    clean = MegMesh(nodes={k: v for k, v in nodes.items() if k != 9},
+                    elements=[MegElement("MMB8T", 1, 0, 1, (1, 2, 3, 4, 5, 6, 7, 8))])
+    assert mesh_hygiene(clean) == {"coincident_nodes": 0, "coincident_positions": 0, "degenerate_elements": 0, "warnings": []}
+
+    unmerged = MegMesh(nodes=nodes, elements=[MegElement("MMB8T", 1, 0, 1, (1, 2, 3, 4, 5, 6, 7, 8))])
+    report = mesh_hygiene(unmerged)
+    assert report["coincident_nodes"] == 1 and report["coincident_positions"] == 1
+    assert "RB(MERGE" in report["warnings"][0]
+
+    collapsed = MegMesh(nodes=nodes, elements=[MegElement("MMB8T", 2, 0, 1, (1, 2, 3, 4, 5, 6, 7, 2))])
+    assert mesh_hygiene(collapsed)["degenerate_elements"] == 1
