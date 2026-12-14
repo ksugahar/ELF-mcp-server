@@ -429,6 +429,8 @@ MEI_COMMANDS = """\
 
 **Rotational copy.** Select the elements (`SE(ADD,M,mid,mid)`), set the axis with `VEC(A,Z)`, then `ME(CPC,t,K)`. Example: one magnet sector `AA(ARCH3,15,20,-15,15,30,1,6,3)` with `VEC(A,Z)`, `SE(ADD,M,2,2)`, `ME(CPC,45,7)` gives eight magnets.
 
+**Magnet direction.** A magnet (`MWL`) is magnetised along its element's node order. A sector made with `AA(ARCH3,...)` points along the circumference. Select it with `SE(ADD,M,mid,mid)` and call `TE(WLR,2)` for radially outward or `TE(WLR,-2)` for inward; the selection is used up by `TE`, so select again before a copy. Alternate poles: one magnet of each direction with different material IDs, then copy both.
+
 ## AN -- Node Creation
 
 | Command | Description |
@@ -505,7 +507,7 @@ MEI_COMMANDS = """\
 |---------|-------------|
 | `TE(REV)` | Reverse element direction |
 | `TE(WLV)` | Align magnet to vector |
-| `TE(WLR,SW)` | Align magnet radially |
+| `TE(WLR,SW)` | Align magnet radially: `SW` = 2 outward, -2 inward (1, 3, 4, X, Y, Z and signs also exist); not accepted: 0 |
 | `TE(CLV)` | Align coil around vector (right-hand rule) |
 | `TE(CME,En)` | Align normals by reference element |
 | `TE(TRI)` | Convert quad to triangle |
