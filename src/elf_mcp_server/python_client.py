@@ -20,6 +20,26 @@ from typing import Any, Iterable, Mapping
 from .product_runner import check_product_case, discover_product, run_product_case
 
 
+def _mesh_summary(meg_path: Path) -> dict[str, Any] | None:
+    """Per element label and group: count and bounding box, in model units, so a placement mistake is visible."""
+    from .meg_writer import read_meg
+
+    try:
+        mesh = read_meg(meg_path)
+    except Exception:  # a summary must never hide a successful compile
+        return None
+    groups: dict[str, list] = {}
+    for element in mesh.elements:
+        groups.setdefault(f"{element.label}/mid{element.mid}", []).append(element)
+    summary: dict[str, Any] = {}
+    for key, elements in groups.items():
+        points = [mesh.nodes[n] for e in elements for n in e.nodes]
+        low = [round(min(p[i] for p in points), 6) for i in range(3)]
+        high = [round(max(p[i] for p in points), 6) for i in range(3)]
+        summary[key] = {"elements": len(elements), "bbox_min": low, "bbox_max": high}
+    return {"model_unit_scale": mesh.scale, "groups": summary}
+
+
 def _n(value: float) -> str:
     """Format a computed length without binary rounding noise."""
     return f"{value:.10g}"
@@ -271,6 +291,7 @@ class ElfClient:
         return {
             "ok": ok,
             "meg_path": meg_path if meg_path.is_file() else None,
+            "mesh_summary": _mesh_summary(meg_path) if ok else None,
             "returncode": proc.returncode,
             "stdout": proc.stdout,
             "stderr": proc.stderr,
@@ -433,10 +454,10 @@ class ElfClient:
         mat: int = 1,
         label: str = "MMB",
     ) -> str:
-        """Generate IEmesh lines for a rectangular solid (``AA(BLOCK,...)``)."""
+        """Generate IEmesh lines for a rectangular solid (``AA(BLOCK,...)``; AA solids are centred on the origin)."""
         return (
             f"NB(NAME,{label},{mat})\n"
-            f"AA(O,{x0},{y0},{z0})\n"
+            f"AA(O,{_n((x0 + x1) / 2)},{_n((y0 + y1) / 2)},{_n((z0 + z1) / 2)})\n"
             f"AA(BLOCK,{_n(x1 - x0)},{_n(y1 - y0)},{_n(z1 - z0)},{nx},{ny},{nz})\n"
         )
 
@@ -455,7 +476,7 @@ class ElfClient:
         """Generate IEmesh lines for a cylinder about the z axis (``AA(CYLSOL,...)``)."""
         return (
             f"NB(NAME,{label},{mat})\n"
-            f"AA(O,0,0,{z0})\n"
+            f"AA(O,0,0,{_n((z0 + z1) / 2)})\n"
             f"AA(CYLSOL,{r},{_n(z1 - z0)},{nr},{ntheta},{nz})\n"
         )
 
@@ -475,7 +496,7 @@ class ElfClient:
         """Generate IEmesh lines for a full annulus about the z axis (``AA(ARCH3,...)``)."""
         return (
             f"NB(NAME,{label},{mat})\n"
-            f"AA(O,0,0,{z0})\n"
+            f"AA(O,0,0,{_n((z0 + z1) / 2)})\n"
             f"AA(ARCH3,{r_in},{r_out},0,360,{_n(z1 - z0)},{nr},{ntheta},{nz})\n"
         )
 

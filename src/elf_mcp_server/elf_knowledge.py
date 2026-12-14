@@ -425,6 +425,8 @@ MEI_COMMANDS = """\
 | `AA(HELICAL,r,Mt,zp,K,L)` | Line | Helix (K turns, L layers) |
 | `AA(HOLE,En,r,t,Mr,M1,M2)` | Quad | Punch hole in quad |
 
+**Placement.** BLOCK, CYLSOL, ARCH3 and RINGB are centred on the `AA(O,x,y,z)` point (BLOCK in x, y and z; the cylinder, arch and ring about the z axis through it, and in z). `AA(O,0,0,0)` with `AA(CYLSOL,20,60,...)` spans z = -30 to 30, not 0 to 60. After compiling, check the returned `mesh_summary` bounding boxes against the intended geometry.
+
 ## AN -- Node Creation
 
 | Command | Description |

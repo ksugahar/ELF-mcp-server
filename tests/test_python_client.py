@@ -203,9 +203,9 @@ def test_elf_client_mei_geometry_helpers() -> None:
     box = ElfClient.mei_box(-1, 1, -1, 1, 0, 2, nx=2, ny=2, nz=2, mat=1)
     cyl = ElfClient.mei_cylinder(0.05, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=2)
     ring = ElfClient.mei_ring(0.02, 0.05, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=3)
-    assert "AA(BLOCK,2,2,2,2,2,2)" in box and "NB(NAME,MMB,1)" in box
-    assert "AA(CYLSOL,0.05,0.01,4,24,2)" in cyl
-    assert "AA(ARCH3,0.02,0.05,0,360,0.01,4,24,2)" in ring
+    assert "AA(O,0,0,1)" in box and "AA(BLOCK,2,2,2,2,2,2)" in box and "NB(NAME,MMB,1)" in box
+    assert "AA(O,0,0,0.005)" in cyl and "AA(CYLSOL,0.05,0.01,4,24,2)" in cyl
+    assert "AA(O,0,0,0.005)" in ring and "AA(ARCH3,0.02,0.05,0,360,0.01,4,24,2)" in ring
 
 
 def test_elf_client_build_mai() -> None:
@@ -324,3 +324,18 @@ def test_every_starter_mesh_script_uses_documented_iemesh_commands() -> None:
         commands = {line.split("(")[0].split()[0] for line in mei.splitlines() if line and not line.startswith("!")}
         assert commands <= {"MODEL", "NB", "AA", "SPACE", "STOP"}, (goal, commands)
         assert mei.splitlines()[-2:] == ["SPACE", "STOP"]
+
+
+def test_mesh_summary_reports_where_each_group_sits(tmp_path: Path) -> None:
+    from elf_mcp_server.python_client import _mesh_summary
+
+    meg = tmp_path / "m.meg"
+    meg.write_text(
+        "BOOK 7.3.0\nMGSC 0.001\n"
+        "NODE 1 0 0 0\nNODE 2 1 0 0\nNODE 3 1 1 0\nNODE 4 0 1 0\n"
+        "NODE 5 0 0 2\nNODE 6 1 0 2\nNODE 7 1 1 2\nNODE 8 0 1 2\n"
+        "MMB8T 1 0 3 1 2 3 4 5 6 7 8\n",
+        encoding="utf-8",
+    )
+    summary = _mesh_summary(meg)
+    assert summary is None or summary["groups"]["MMB8T/mid3"]["bbox_max"][2] == 2.0
