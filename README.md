@@ -511,6 +511,36 @@ contains status, timing, native call names, and fresh-file metadata only.
 Native console text is returned only when `include_native_diagnostics=True` is
 explicitly requested for local troubleshooting.
 
+### Torque versus rotor angle
+
+`workflow="torque_sweep"` solves a MAGIC case once per angle and returns the torque from a
+closed stress surface (MCM) in the air gap. The case needs `ORI1` for the moving materials, one
+`SOL MOME` step (`TIME 0`) and the MCM surface (outward normals; for a rotor in a stator a
+cylinder at mid-gap closed by two discs). The `.mai` is not modified; angles and currents are
+set through `SET_MOV1` and `SET_AMP1`, and the force is read with `GET_FORT`.
+
+```text
+elf_product_run(
+    case_directory="<work-copy>", case_name="<case>", solver="MAGIC",
+    workflow="torque_sweep", confirm_product_execution=True, timeout_seconds=1200,
+    sweep={
+        "rotor_mids": [1, 2, 6],          # materials turned about their ORI1 axis
+        "stress_mids": [7, 8, 9],         # MCM surface materials
+        "angles_deg": {"start_deg": 0, "stop_deg": 180, "step_deg": 1},   # or an explicit list, max 2000
+        "currents": [                     # optional: amp * cos(pole_pairs*angle - phase_deg - offset_deg)
+            {"mid": 5,  "amp": 50, "pole_pairs": 4, "phase_deg": 286, "offset_deg": 0},
+            {"mid": 10, "amp": 50, "pole_pairs": 4, "phase_deg": 286, "offset_deg": 120},
+            {"mid": 11, "amp": 50, "pole_pairs": 4, "phase_deg": 286, "offset_deg": -120},
+        ],
+    },
+)
+```
+
+The response carries a summary (mean, maximum, minimum with angles) and the torque list; the
+table is also written to `<case>.torque.csv`. Torque is in the model units of the case. On an
+8-pole, 12-slot test motor the result matched an independent script that called the same DLL
+functions to 5e-7. It has not been compared with a reference solver.
+
 ---
 
 ## Usage

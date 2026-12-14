@@ -201,8 +201,8 @@ def check_product_case(
     """Validate a local DLL-backed case without loading or executing the DLL."""
     solver_name = _normalize_solver(solver)
     workflow_name = str(workflow).strip().lower()
-    if workflow_name not in {"mome", "mome_fiel"}:
-        raise ValueError("workflow must be mome or mome_fiel")
+    if workflow_name not in {"mome", "mome_fiel", "torque_sweep"}:
+        raise ValueError("workflow must be mome, mome_fiel or torque_sweep")
     case = _normalize_case_name(case_name)
     try:
         directory = Path(os.path.expandvars(os.path.expanduser(case_directory))).resolve(strict=True)
@@ -237,7 +237,9 @@ def check_product_case(
         "case_name": case,
         "case_directory_name": directory.name,
         "planned_ctypes_calls": (
-            ["START_PRE", "SOL_MOME", "GET_FIEL", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
+            ["START_PRE", "SET_MOV1", "SET_AMP1", "SOL_MOME", "GET_FORT", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
+            if workflow_name == "torque_sweep"
+            else ["START_PRE", "SOL_MOME", "GET_FIEL", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
             if workflow_name == "mome_fiel"
             else ["START_PRE", "SOL_MOME", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
         ),
@@ -342,6 +344,55 @@ def _run_worker(
     return result
 
 
+_MAX_SWEEP_POINTS = 2000
+
+
+def _sweep_request(sweep: dict[str, Any] | None) -> dict[str, Any]:
+    """Turn the caller's sweep description into the explicit list the worker validates."""
+    if not isinstance(sweep, dict):
+        raise ValueError(
+            "workflow torque_sweep needs sweep={rotor_mids, stress_mids, angles_deg | {start_deg, stop_deg, step_deg}, "
+            "currents (optional)}"
+        )
+    request = {key: value for key, value in sweep.items() if key != "angles_deg"}
+    angles = sweep.get("angles_deg")
+    if isinstance(angles, dict):
+        try:
+            start, stop, step = (float(angles[key]) for key in ("start_deg", "stop_deg", "step_deg"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("angles_deg range needs start_deg, stop_deg and step_deg") from exc
+        if step == 0 or (stop - start) / step < 0:
+            raise ValueError("step_deg must move from start_deg toward stop_deg")
+        count = int(round((stop - start) / step)) + 1
+        if count > _MAX_SWEEP_POINTS:
+            raise ValueError(f"the sweep has {count} points; the limit is {_MAX_SWEEP_POINTS}")
+        angles = [start + index * step for index in range(count)]
+    request["angles_deg"] = angles
+    return request
+
+
+def _write_sweep_csv(path: Path, result: dict[str, Any]) -> None:
+    component = result["torque_component"]
+    lines = [f"angle_deg,T{component},Fx,Fy,Fz"]
+    for angle, torque, force in zip(result["angles_deg"], result["torque"], result["force"]):
+        lines.append(f"{angle:.6f},{torque:.9e},{force[0]:.9e},{force[1]:.9e},{force[2]:.9e}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _sweep_summary(result: dict[str, Any]) -> dict[str, Any]:
+    torque = result["torque"]
+    angles = result["angles_deg"]
+    peak, valley = max(range(len(torque)), key=torque.__getitem__), min(range(len(torque)), key=torque.__getitem__)
+    return {
+        "points": len(torque),
+        "torque_component": result["torque_component"],
+        "mean": sum(torque) / len(torque),
+        "max": {"value": torque[peak], "angle_deg": angles[peak]},
+        "min": {"value": torque[valley], "angle_deg": angles[valley]},
+        "unit": "model units of the case (not converted)",
+    }
+
+
 def run_product_case(
     case_directory: str,
     case_name: str,
@@ -354,8 +405,14 @@ def run_product_case(
     include_native_diagnostics: bool = False,
     product_home: str = "",
     include_paths: bool = False,
+    sweep: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run the fixed DLL workflow through an isolated Python ctypes worker."""
+    """Run the fixed DLL workflow through an isolated Python ctypes worker.
+
+    ``workflow="torque_sweep"`` solves the case once per angle: it moves ``sweep["rotor_mids"]``
+    with SET_MOV1 (the case must define ORI1 for them), sets coil currents with SET_AMP1 and sums
+    GET_FORT over ``sweep["stress_mids"]``. See the ``sweep`` keys in ``_sweep_request``.
+    """
     for value, name, low, high in (
         (record_width, "record_width", 1, 32),
         (timeout_seconds, "timeout_seconds", 1, 86_400),
@@ -363,6 +420,7 @@ def run_product_case(
         if isinstance(value, bool) or not isinstance(value, int) or value < low or value > high:
             raise ValueError(f"{name} must be an integer between {low} and {high}")
 
+    sweep_request = _sweep_request(sweep) if str(workflow).strip().lower() == "torque_sweep" else None
     check = check_product_case(
         case_directory,
         case_name,
@@ -405,6 +463,8 @@ def run_product_case(
         "workflow": check["workflow"],
         "record_width": record_width,
     }
+    if sweep_request is not None:
+        request["sweep"] = sweep_request
     with _RUN_LOCK:
         stage = _run_worker(
             request,
@@ -413,6 +473,9 @@ def run_product_case(
             include_native_diagnostics=include_native_diagnostics,
         )
 
+    sweep_result = None
+    if isinstance(stage.get("worker_result"), dict):
+        sweep_result = stage["worker_result"].get("sweep")
     if not include_native_diagnostics and isinstance(stage.get("worker_result"), dict):
         worker_public = stage["worker_result"]
         stage["worker_result"] = {
@@ -426,6 +489,8 @@ def run_product_case(
         for suffix in (".mai", ".meg")
     }
     inputs_unchanged = input_before == input_after
+    if sweep_result and not stage["timed_out"]:
+        _write_sweep_csv(directory / f"{case}.torque.csv", sweep_result)
     fresh = _fresh_outputs(directory, case, before, include_paths=include_paths)
     worker_result = stage.get("worker_result") or {}
     ok = bool(
@@ -435,11 +500,22 @@ def run_product_case(
         and inputs_unchanged
         and fresh
     )
+    sweep_report = (
+        {
+            "summary": _sweep_summary(sweep_result),
+            "angles_deg": sweep_result["angles_deg"],
+            "torque": sweep_result["torque"],
+            "table_file": f"{case}.torque.csv",
+        }
+        if ok and sweep_result
+        else None
+    )
     return {
         **check,
         "status": "completed" if ok else "failed",
         "ok": ok,
         "execution_mode": "isolated_python_ctypes_worker",
+        **({"torque_sweep": sweep_report} if sweep_report else {}),
         "stage": stage,
         "inputs_unchanged": inputs_unchanged,
         "fresh_outputs": fresh,

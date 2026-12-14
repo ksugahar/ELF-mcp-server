@@ -378,13 +378,14 @@ def elf_product_run(
     case_directory: LocalDirectoryPath,
     case_name: ProductCaseName,
     solver: Literal["MAGIC", "ELFIN"] = "MAGIC",
-    workflow: Literal["mome", "mome_fiel"] = "mome_fiel",
+    workflow: Literal["mome", "mome_fiel", "torque_sweep"] = "mome_fiel",
     record_width: ProductRecordWidth = 8,
     timeout_seconds: ProductTimeout = 900,
     confirm_product_execution: bool = False,
     include_native_diagnostics: bool = False,
     product_home: OptionalProductHome = "",
     include_paths: bool = False,
+    sweep: dict | None = None,
 ) -> dict:
     """Execute a user-local product DLL through an isolated Python ctypes worker.
 
@@ -394,6 +395,16 @@ def elf_product_run(
     metadata, never raw solver-result contents. Native console text is omitted
     unless ``include_native_diagnostics`` is explicitly enabled for local
     troubleshooting.
+
+    ``workflow="torque_sweep"`` solves the case once per rotor angle and returns the torque
+    from the closed stress surface. The case must already contain ORI1 for the moving materials,
+    a single-step ``SOL MOME`` (TIME 0) and an MCM surface in the air gap. ``sweep`` holds
+    ``rotor_mids`` (materials moved with SET_MOV1), ``stress_mids`` (the MCM surface materials),
+    ``angles_deg`` (a list, or ``{"start_deg", "stop_deg", "step_deg"}``, at most 2000 points),
+    optional ``torque_component`` (x, y or z; default z) and optional ``currents``: a list of
+    ``{"mid", "amp", "pole_pairs", "phase_deg", "offset_deg"}`` giving each coil current
+    ``amp*cos(pole_pairs*angle - phase_deg - offset_deg)`` (pole_pairs 0 = constant). Torque is
+    in the units of the case; the table is also written to ``<case>.torque.csv``.
     """
     return run_product_case(
         case_directory,
@@ -406,6 +417,7 @@ def elf_product_run(
         include_native_diagnostics=include_native_diagnostics,
         product_home=product_home,
         include_paths=include_paths,
+        sweep=sweep,
     )
 
 
