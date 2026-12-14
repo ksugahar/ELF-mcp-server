@@ -20,6 +20,21 @@ from typing import Any, Iterable, Mapping
 from .product_runner import check_product_case, discover_product, run_product_case
 
 
+def _n(value: float) -> str:
+    """Format a computed length without binary rounding noise."""
+    return f"{value:.10g}"
+
+
+def _decode_console(data: bytes) -> str:
+    """Decode console output of the product tools (Shift-JIS on Japanese Windows)."""
+    for encoding in ("utf-8", "cp932"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("cp932", errors="replace")
+
+
 def doctor(product_home: str = "") -> dict[str, Any]:
     """Diagnose local ELF/MAGIC product installation and Python compatibility."""
     discovery = discover_product(product_home, include_paths=True)
@@ -28,7 +43,7 @@ def doctor(product_home: str = "") -> dict[str, Any]:
 
     if pointer_bits != 64:
         issues.append(f"64-bit Python is recommended for ELF600 DLLs (detected {pointer_bits}-bit).")
-    if not discovery.get("found"):
+    if not discovery.get("product_home"):
         issues.append(
             "ELF product home not found. Set ELF_PRODUCT_HOME, ELF600_HOME, or ELF_HOME "
             "to the directory containing bin/."
@@ -221,8 +236,8 @@ class ElfClient:
         mei_path.write_text(mei_text, encoding="utf-8")
 
         discovery = discover_product(self.product_home, include_paths=True)
-        home_str = discovery.get("home")
-        if not discovery.get("found") or not home_str:
+        home_str = discovery.get("product_home")
+        if not home_str:
             return {
                 "ok": False,
                 "meg_path": None,
@@ -246,10 +261,11 @@ class ElfClient:
             [str(exe_path), mei_path.name],
             cwd=str(resolved_dir),
             capture_output=True,
-            text=True,
             timeout=self.timeout_s if timeout_s is None else timeout_s,
             check=False,
         )
+        proc.stdout = _decode_console(proc.stdout)
+        proc.stderr = _decode_console(proc.stderr)
         meg_path = resolved_dir / f"{case_name}.meg"
         ok = proc.returncode == 0 and meg_path.is_file()
         return {
@@ -415,9 +431,14 @@ class ElfClient:
         ny: int = 4,
         nz: int = 4,
         mat: int = 1,
+        label: str = "MMB",
     ) -> str:
-        """Generate a .mei box-mesh snippet."""
-        return f"BOX  {x0}  {x1}  {y0}  {y1}  {z0}  {z1}  {nx}  {ny}  {nz}  {mat}\n"
+        """Generate IEmesh lines for a rectangular solid (``AA(BLOCK,...)``)."""
+        return (
+            f"NB(NAME,{label},{mat})\n"
+            f"AA(O,{x0},{y0},{z0})\n"
+            f"AA(BLOCK,{_n(x1 - x0)},{_n(y1 - y0)},{_n(z1 - z0)},{nx},{ny},{nz})\n"
+        )
 
     @staticmethod
     def mei_cylinder(
@@ -429,9 +450,14 @@ class ElfClient:
         ntheta: int = 16,
         nz: int = 4,
         mat: int = 1,
+        label: str = "MMB",
     ) -> str:
-        """Generate a .mei cylinder-mesh snippet."""
-        return f"CYL  0.0  0.0  {r}  {z0}  {z1}  {nr}  {ntheta}  {nz}  {mat}\n"
+        """Generate IEmesh lines for a cylinder about the z axis (``AA(CYLSOL,...)``)."""
+        return (
+            f"NB(NAME,{label},{mat})\n"
+            f"AA(O,0,0,{z0})\n"
+            f"AA(CYLSOL,{r},{_n(z1 - z0)},{nr},{ntheta},{nz})\n"
+        )
 
     @staticmethod
     def mei_ring(
@@ -444,9 +470,14 @@ class ElfClient:
         ntheta: int = 16,
         nz: int = 4,
         mat: int = 1,
+        label: str = "MMB",
     ) -> str:
-        """Generate a .mei annular/ring-mesh snippet (useful for axial-flux motor cores/magnets)."""
-        return f"RING  0.0  0.0  {r_in}  {r_out}  {z0}  {z1}  {nr}  {ntheta}  {nz}  {mat}\n"
+        """Generate IEmesh lines for a full annulus about the z axis (``AA(ARCH3,...)``)."""
+        return (
+            f"NB(NAME,{label},{mat})\n"
+            f"AA(O,0,0,{z0})\n"
+            f"AA(ARCH3,{r_in},{r_out},0,360,{_n(z1 - z0)},{nr},{ntheta},{nz})\n"
+        )
 
     @staticmethod
     def build_mai(
@@ -473,9 +504,9 @@ class ElfClient:
 class IEmeshBuilder:
     """Composable Python API for building .mei mesh scripts and compiling .meg files."""
 
-    def __init__(self, title: str = "model") -> None:
+    def __init__(self, title: str = "model", *, model: str = "MAGIC", dim: str = "T") -> None:
         self.title = title
-        self._lines: list[str] = [f"! {title}"]
+        self._lines: list[str] = [f"! {title}", f"MODEL {model.strip().upper()} {dim.strip().upper()}"]
 
     def box(
         self,
@@ -523,21 +554,13 @@ class IEmeshBuilder:
         self._lines.append(ElfClient.mei_ring(r_in, r_out, z0, z1, nr=nr, ntheta=ntheta, nz=nz, mat=mat).rstrip("\n"))
         return self
 
-    def rotate(self, angle_deg: float, *, axis: str = "z") -> "IEmeshBuilder":
-        self._lines.append(f"ROT  {axis.strip().upper()}  {angle_deg}")
-        return self
-
-    def translate(self, dx: float = 0.0, dy: float = 0.0, dz: float = 0.0) -> "IEmeshBuilder":
-        self._lines.append(f"MOV  {dx}  {dy}  {dz}")
-        return self
-
     def raw(self, line: str) -> "IEmeshBuilder":
         self._lines.append(line.rstrip("\n"))
         return self
 
     def build(self) -> str:
-        """Render the accumulated .mei script."""
-        return "\n".join(self._lines) + "\n"
+        """Render the accumulated .mei script (``SPACE`` and ``STOP`` close it)."""
+        return "\n".join([*self._lines, "SPACE", "STOP"]) + "\n"
 
     def compile(
         self,
@@ -684,7 +707,7 @@ def suggest_mei_mai_example(goal: str) -> dict[str, str]:
             "notes": "Supply the referenced MAGIC and ELFIN field data, or adjust the field imports for the case before running.",
         }
     if any(k in text for k in ("elfin", "静電", "electrostatic", "volt")):
-        mei = IEmeshBuilder("electrostatic_gap").box(-0.02, 0.02, -0.02, 0.02, 0.0, 0.01, mat=1).build()
+        mei = IEmeshBuilder("electrostatic_gap", model="ELFIN").box(-0.02, 0.02, -0.02, 0.02, 0.0, 0.01, mat=1).build()
         mai = MaiBuilder("ELFIN").mesh("electrostatic_gap.meg").voltage(1, 1000.0).sol("FIXA").output("FIEL").build()
         return {
             "kind": "electrostatic",

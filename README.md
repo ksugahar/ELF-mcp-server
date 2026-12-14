@@ -23,7 +23,7 @@ from elf_mcp_server import ElfClient, doctor
 print(doctor())  # Verify ELF_PRODUCT_HOME, 64-bit Python, and MAGIC/ELFIN DLLs
 
 client = ElfClient(solver="MAGIC")
-client.compile_iemesh("BOX 0 1 0 1 0 1\n", work_dir="runs/demo", case_name="demo")
+client.compile_iemesh("MODEL MAGIC T\nNB(NAME,MMB,1)\nAA(O,0,0,0)\nAA(BLOCK,1,1,1,4,4,4)\nSPACE\nSTOP\n", work_dir="runs/demo", case_name="demo")
 res = client.run_mai("USE  MAGIC  3.50\nPRE\n  FILE  MESH  demo.meg\nEND\nSOL  FIXA\nEND\n", work_dir="runs/demo", case_name="demo")
 print(res.ok, res.parse_numeric_table(".flx"))
 ```

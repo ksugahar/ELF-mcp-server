@@ -161,7 +161,7 @@ def test_elf_usage_room_runner_topic() -> None:
 
 def test_elf_client_compile_iemesh_missing_home(tmp_path: Path) -> None:
     client = ElfClient(product_home=str(tmp_path / "missing"))
-    res = client.compile_iemesh("BOX 0 1 0 1 0 1\n", tmp_path / "mesh_run", case_name="motor")
+    res = client.compile_iemesh("MODEL MAGIC T\nSPACE\nSTOP\n", tmp_path / "mesh_run", case_name="motor")
     assert res["ok"] is False
     assert "mesh750.exe" in (res["error"] or "")
 
@@ -194,7 +194,7 @@ def test_elf_run_result_parse_summary_and_axial_template(tmp_path: Path) -> None
 
 def test_elf_client_run_mei_and_mai_short_circuits_on_mesh_failure(tmp_path: Path) -> None:
     client = ElfClient(product_home=str(tmp_path / "missing"))
-    res = client.run_mei_and_mai("BOX 0 1 0 1 0 1\n", "USE MAGIC 3.50\nEND\n", tmp_path / "e2e")
+    res = client.run_mei_and_mai("MODEL MAGIC T\nSPACE\nSTOP\n", "USE MAGIC 3.50\nEND\n", tmp_path / "e2e")
     assert res.ok is False
     assert "mesh750.exe" in (res.error or "")
 
@@ -203,9 +203,9 @@ def test_elf_client_mei_geometry_helpers() -> None:
     box = ElfClient.mei_box(-1, 1, -1, 1, 0, 2, nx=2, ny=2, nz=2, mat=1)
     cyl = ElfClient.mei_cylinder(0.05, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=2)
     ring = ElfClient.mei_ring(0.02, 0.05, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=3)
-    assert box.startswith("BOX ")
-    assert cyl.startswith("CYL ")
-    assert ring.startswith("RING ")
+    assert "AA(BLOCK,2,2,2,2,2,2)" in box and "NB(NAME,MMB,1)" in box
+    assert "AA(CYLSOL,0.05,0.01,4,24,2)" in cyl
+    assert "AA(ARCH3,0.02,0.05,0,360,0.01,4,24,2)" in ring
 
 
 def test_elf_client_build_mai() -> None:
@@ -226,14 +226,13 @@ def test_iemesh_builder_fluent_api() -> None:
     mei = (
         IEmeshBuilder("axial_motor")
         .ring(0.02, 0.05, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=1)
-        .translate(dz=0.002)
-        .rotate(15.0, axis="z")
         .build()
     )
     assert "! axial_motor" in mei
-    assert "RING " in mei
-    assert "MOV  0.0  0.0  0.002" in mei
-    assert "ROT  Z  15.0" in mei
+    assert mei.splitlines()[1] == "MODEL MAGIC T"
+    assert "AA(ARCH3,0.02,0.05,0,360,0.01,4,24,2)" in mei
+    assert mei.splitlines()[-2:] == ["SPACE", "STOP"]
+    assert "MOV" not in mei and "ROT" not in mei
 
 
 def test_elf_usage_analysis_methods_topic() -> None:
@@ -269,7 +268,7 @@ def test_suggest_mei_mai_example() -> None:
 
     ax = suggest_mei_mai_example("アキシャルモータを電圧と回転数を指定して解析したい")
     assert ax["kind"] == "axial_motor"
-    assert "RING " in ax["mei_text"]
+    assert "AA(ARCH3," in ax["mei_text"]
     assert "VOLT  1" in ax["mai_text"]
 
     es = suggest_mei_mai_example("ELFIN 静電場")
@@ -303,3 +302,25 @@ def test_suggest_mei_mai_example() -> None:
         example = suggest_mei_mai_example(goal)
         assert example["kind"] == kind
         assert "starter template" in example["title"]
+
+
+def test_compile_iemesh_finds_the_product_home_that_discovery_reports(tmp_path: Path, monkeypatch) -> None:
+    """discover_product reports product_home; compile_iemesh once read other keys and never found it."""
+    from elf_mcp_server import python_client
+
+    monkeypatch.setattr(python_client, "discover_product", lambda *a, **k: {"available": True, "product_home": str(tmp_path)})
+    res = ElfClient().compile_iemesh("MODEL MAGIC T\nSPACE\nSTOP\n", tmp_path / "run", case_name="demo")
+    assert res["ok"] is False
+    assert "IEmesh executable not found" in res["error"]
+    assert "home not found" not in res["error"]
+
+
+def test_every_starter_mesh_script_uses_documented_iemesh_commands() -> None:
+    from elf_mcp_server.python_client import suggest_mei_mai_example
+
+    for goal in ("magnetostatic box", "Hall sensor", "solenoid actuator", "axial flux motor",
+                 "hysteresis motor", "electrostatic gap", "electron microscope lens"):
+        mei = suggest_mei_mai_example(goal)["mei_text"]
+        commands = {line.split("(")[0].split()[0] for line in mei.splitlines() if line and not line.startswith("!")}
+        assert commands <= {"MODEL", "NB", "AA", "SPACE", "STOP"}, (goal, commands)
+        assert mei.splitlines()[-2:] == ["SPACE", "STOP"]
