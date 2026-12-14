@@ -427,6 +427,8 @@ MEI_COMMANDS = """\
 
 **Placement.** BLOCK, CYLSOL, ARCH3 and RINGB are centred on the `AA(O,x,y,z)` point (BLOCK in x, y and z; the cylinder, arch and ring about the z axis through it, and in z). `AA(O,0,0,0)` with `AA(CYLSOL,20,60,...)` spans z = -30 to 30, not 0 to 60. After compiling, check the returned `mesh_summary` bounding boxes against the intended geometry.
 
+**Rotational copy.** Select the elements (`SE(ADD,M,mid,mid)`), set the axis with `VEC(A,Z)`, then `ME(CPC,t,K)`. Example: one magnet sector `AA(ARCH3,15,20,-15,15,30,1,6,3)` with `VEC(A,Z)`, `SE(ADD,M,2,2)`, `ME(CPC,45,7)` gives eight magnets.
+
 ## AN -- Node Creation
 
 | Command | Description |
@@ -479,7 +481,7 @@ MEI_COMMANDS = """\
 | Command | Description |
 |---------|-------------|
 | `ME(CPL,d,K)` | Copy elements (linear, K copies) |
-| `ME(CPC,t,K)` | Copy elements (rotational) |
+| `ME(CPC,t,K)` | Copy elements (rotational, t degrees, K copies; the axis is the vector set by `VEC(A,Z)` etc. - set it first, or the copies turn about another axis) |
 | `ME(CPM,SW)` | Copy elements (mirror) |
 | `ME(EXL,d,M)` | Extrude linear (surface -> solid) |
 | `ME(EXC,t,M)` | Extrude rotational |
