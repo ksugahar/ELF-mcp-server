@@ -8,7 +8,7 @@ version = "3.1.0"
 description = "MCP server for ELF600 docs, public sample decks, guarded local product-DLL execution through Python ctypes, and Python facade contracts for product input and result handling."
 readme = "README.md"
 license = {text = "BSD-3-Clause"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{name = "Kengo Sugahara", email = "ksugahar@ele.kindai.ac.jp"}]
 keywords = ["mcp", "model-context-protocol", "elf", "elf600", "electromagnetic", "fem", "bem", "eddy-current", "magnetostatic", "magic", "elfin"]
 classifiers = [
@@ -17,7 +17,6 @@ classifiers = [
     "License :: OSI Approved :: BSD License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -33,7 +32,6 @@ dependencies = [
 test = [
     "pytest",
     "pytest-cov>=5,<8",
-    "tomli>=2; python_version < '3.11'",
 ]
 
 [project.urls]
