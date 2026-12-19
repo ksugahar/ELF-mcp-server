@@ -541,6 +541,28 @@ table is also written to `<case>.torque.csv`. Torque is in the model units of th
 8-pole, 12-slot test motor the result matched an independent script that called the same DLL
 functions to 5e-7. It has not been compared with a reference solver.
 
+### Neutral case description
+
+`elf_mcp_server.case_ir` defines a small JSON description of a case by physical intent: parts with
+a role (iron, magnet, coil, stress surface) and a material, magnet directions, coil phases and turns,
+which parts move, the three-phase excitation and a torque sweep. `elf_mcp_server.case_writers`
+turns it into `.mei` and `.mai` text and returns the matching `sweep` request for
+`elf_product_run(workflow="torque_sweep")`:
+
+```python
+from elf_mcp_server.case_ir import load_case
+from elf_mcp_server.case_writers import build_case_files, write_case
+
+case = load_case(open("docs/examples/motor_8p12s_spm.case.json", encoding="utf-8").read())
+files = build_case_files(case)             # files.mei, files.mai, files.mids, files.sweep
+write_case(case, "<work-copy>", "motor")   # compiles the mesh with IEmesh and writes motor.mai
+```
+
+The module uses the standard library only and imports no other MCP package, so ELF-mcp stays a
+stand-alone distribution. The example 8-pole 12-slot motor built this way gave the same torque as
+the hand-written `.mei`/`.mai` pair at eight rotor angles (largest difference 5e-7). Coil sections
+are written with `COI1 ... 8 8`; `1 1` changed the torque by up to 0.75 %.
+
 ---
 
 ## Usage
