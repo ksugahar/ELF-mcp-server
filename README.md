@@ -55,6 +55,21 @@ Product binaries and licenses are never bundled; raw result files stay in the lo
 Typical order: `elf_detect`, `elf_inspect`, write the deck (or describe the case neutrally),
 `elf_build_mesh`, `elf_check_case`, `elf_run_case`, `elf_read_results`, `elf_check_contract`.
 
+### Moving from 3.x
+
+4.0 replaces the 67 tools of 3.x with the seven above, requires Python 3.11 or newer and
+`mcp>=2.4.0,<3`. The old names are gone, with no aliases:
+
+| 3.x | 4.0 |
+|---|---|
+| `elf_product_detect` | `elf_detect` |
+| `elf_product_case_check`, `elf_case_check`, `elf_python_deck_lint`, `elf_python_pm_demag_step_lint` | `elf_check_case` |
+| `elf_product_run` | `elf_run_case` |
+| `elf_iemesh_compile`, `elf_meg_write` | `elf_build_mesh` |
+| `elf_python_run_result_parse`, `elf_python_run_result_parse_path` | `elf_read_results` |
+| `elf_*_contract_gate`, `elf_contract_gate` | `elf_check_contract` (`gate=...`) |
+| `elf_usage`, `elf_overview`, `elf_help_*`, `elf_examples_*`, `elf_sample_decks_*`, `elf_recipe_*`, `elf_python_*`, `elf_wiki_*`, `elf_plan_workflow`, readiness tools | `elf_inspect` (`queries=[{"kind": ...}]`) |
+
 ## Installation
 
 ```bash
