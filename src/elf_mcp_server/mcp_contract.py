@@ -62,16 +62,13 @@ def _bounded_client_field(value: Any) -> str | None:
     return str(value)[:_CLIENT_FIELD_LIMIT]
 
 
-def _capture_current_client(low_level: Any, server_name: str, version: str) -> None:
+def _capture_current_client(state: dict[str, Any], session: Any, server_name: str, version: str) -> None:
     """Capture initialize clientInfo on the first request after the handshake."""
-    try:
-        session = low_level.request_context.session
-    except LookupError:
+    # The session object is rebuilt per request in mcp 2.x; the connection behind it lasts.
+    marker = getattr(session, "_connection", None) or session
+    if getattr(marker, "_caeai_client_info_captured", False):
         return
-    if getattr(session, "_caeai_client_info_captured", False):
-        return
-    params = getattr(session, "client_params", None)
-    client_info = getattr(params, "clientInfo", None)
+    client_info = getattr(getattr(session, "client_params", None), "client_info", None)
     if client_info is None:
         return
 
@@ -80,8 +77,10 @@ def _capture_current_client(low_level: Any, server_name: str, version: str) -> N
         "title": _bounded_client_field(getattr(client_info, "title", None)),
         "version": _bounded_client_field(getattr(client_info, "version", None)),
     }
-    session._caeai_client_info_captured = True
-    state = low_level._caeai_client_connection_state
+    try:
+        marker._caeai_client_info_captured = True
+    except AttributeError:
+        pass
     state["connection_count"] += 1
     state["latest"] = snapshot
     state["recent"] = (state["recent"] + [snapshot])[-_CLIENT_HISTORY_LIMIT:]
@@ -95,29 +94,24 @@ def _capture_current_client(low_level: Any, server_name: str, version: str) -> N
 
 
 def _install_client_info_capture(mcp: Any, server_name: str, version: str) -> bool:
-    """Install bounded, process-local clientInfo capture without product effects."""
-    low_level = getattr(mcp, "_mcp_server", None)
-    if low_level is None or getattr(low_level, "_caeai_client_info_capture", False):
+    """Install bounded, process-local clientInfo capture as server middleware (mcp 2.x)."""
+    if getattr(mcp, "_caeai_client_info_capture", False):
         return False
-    low_level._caeai_client_connection_state = {
-        "connection_count": 0,
-        "latest": None,
-        "recent": [],
-    }
-    for request_type, previous in tuple(low_level.request_handlers.items()):
-        async def _capture_then_handle(request: Any, _previous: Any = previous) -> Any:
-            _capture_current_client(low_level, server_name, version)
-            return await _previous(request)
+    state: dict[str, Any] = {"connection_count": 0, "latest": None, "recent": []}
+    mcp._caeai_client_connection_state = state
 
-        low_level.request_handlers[request_type] = _capture_then_handle
-    low_level._caeai_client_info_capture = True
+    async def _capture_then_handle(ctx: Any, call_next: Any) -> Any:
+        _capture_current_client(state, ctx.session, server_name, version)
+        return await call_next(ctx)
+
+    mcp.middleware.append(_capture_then_handle)
+    mcp._caeai_client_info_capture = True
     return True
 
 
 def get_client_connection_state(mcp: Any) -> dict[str, Any]:
     """Return a detached copy of bounded client connection metadata."""
-    low_level = getattr(mcp, "_mcp_server", None)
-    state = getattr(low_level, "_caeai_client_connection_state", None) or {}
+    state = getattr(mcp, "_caeai_client_connection_state", None) or {}
     latest = state.get("latest")
     return {
         "connection_count": int(state.get("connection_count", 0)),
@@ -172,7 +166,7 @@ def apply_tool_contract(
             meta["elf.classification"] = "local-product-execution"
         tool.meta = meta
 
-    low_level = getattr(mcp, "_mcp_server", None)
+    low_level = getattr(mcp, "_lowlevel_server", None)
     if set_server_metadata and low_level is not None:
         low_level.version = version
         if not getattr(low_level, "instructions", None):
@@ -191,7 +185,7 @@ def apply_tool_contract(
 def build_runtime_contract(capability_packs: Iterable[str], session_policy: str) -> dict[str, Any]:
     return {
         "schema": SCHEMA,
-        "runtime_core": "FastMCP over stdio",
+        "runtime_core": "MCPServer over stdio",
         "capability_packs": list(capability_packs),
         "resource_layer": "static guidance exposed through stable MCP Resources",
         "skill_layer": "separate workflow skills",

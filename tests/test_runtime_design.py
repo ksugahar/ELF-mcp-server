@@ -31,10 +31,10 @@ def test_runtime_surface_is_explicit_and_safely_annotated() -> None:
         contract = TOOL_CONTRACTS[tool.name]
         assert tool.title == contract.title
         assert tool.annotations is not None
-        assert tool.annotations.readOnlyHint is contract.read_only
-        assert tool.annotations.destructiveHint is contract.destructive
-        assert tool.annotations.idempotentHint is contract.idempotent
-        assert tool.annotations.openWorldHint is contract.open_world
+        assert tool.annotations.read_only_hint is contract.read_only
+        assert tool.annotations.destructive_hint is contract.destructive
+        assert tool.annotations.idempotent_hint is contract.idempotent
+        assert tool.annotations.open_world_hint is contract.open_world
         assert tool.meta["elf.contract"] == "elf.mcp-server-contract.v6"
         expected_classification = (
             "read-only-external"
@@ -48,13 +48,13 @@ def test_runtime_surface_is_explicit_and_safely_annotated() -> None:
 
 def test_canonical_tools_publish_bounds_and_semantic_output_schemas() -> None:
     tools = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
-    search_schema = tools["elf_search"].outputSchema
-    page_schema = tools["elf_catalog_page"].outputSchema
+    search_schema = tools["elf_search"].output_schema
+    page_schema = tools["elf_catalog_page"].output_schema
     assert search_schema["properties"]["schema_version"]["const"] == "elf.search.v1"
     assert "hits" in search_schema["properties"]
-    assert tools["elf_search"].inputSchema["properties"]["top_k"]["maximum"] == 100
+    assert tools["elf_search"].input_schema["properties"]["top_k"]["maximum"] == 100
     assert page_schema["properties"]["limit"]["maximum"] == 200
-    product_schema = tools["elf_product_run"].inputSchema["properties"]
+    product_schema = tools["elf_product_run"].input_schema["properties"]
     assert product_schema["timeout_seconds"]["maximum"] == 86_400
     assert product_schema["record_width"]["maximum"] == 32
     assert product_schema["case_name"]["pattern"].startswith("^")
@@ -79,7 +79,7 @@ def test_resources_templates_and_prompt_are_first_class() -> None:
         "elf://corpus/help",
         "elf://corpus/python",
     }
-    assert [template.uriTemplate for template in templates] == ["elf://topics/{topic}"]
+    assert [template.uri_template for template in templates] == ["elf://topics/{topic}"]
     assert [(prompt.name, prompt.title) for prompt in prompts] == [
         ("new_elf_analysis", "New ELF Analysis")
     ]

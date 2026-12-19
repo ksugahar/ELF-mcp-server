@@ -285,7 +285,7 @@ def elf_agentic_profile() -> dict:
     return {
         "schema": "cae-ai-lab.agentic-mcp-profile.v1",
         "server": "ELF-mcp-server",
-        "runtime_pattern": "FastMCP public knowledge server plus guarded isolated Python/ctypes product execution",
+        "runtime_pattern": "MCPServer public knowledge server plus guarded isolated Python/ctypes product execution",
         "runtime_contract": build_runtime_contract(
             ["public-documentation", "input-contracts", "scrubbed-artifact-gates", "local-product-ctypes-execution"],
             "detect and check are non-invasive; product_run uses an isolated Python worker and raw RunResult artifacts remain local",

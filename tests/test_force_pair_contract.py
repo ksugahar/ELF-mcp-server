@@ -37,7 +37,7 @@ def test_force_pair_contract_accepts_fresh_direct_cli_outputs():
     dispatched = asyncio.run(dispatcher.run({
         "case_id": "force_pair_run_contract_gate",
         "inputs": {"summary_json": json.dumps(_summary())},
-    }))
+    }, None))
     assert dispatched == {
         "ok": True,
         "case_id": "force_pair_run_contract_gate",

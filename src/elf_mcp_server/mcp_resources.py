@@ -15,7 +15,7 @@ def _index_text(title: str, entries: dict[str, dict[str, Any]]) -> str:
 
 
 def register_resources(mcp: Any) -> None:
-    """Register stable Resources once on a FastMCP runtime."""
+    """Register stable Resources once on a MCPServer runtime."""
     if getattr(mcp, "_elf_resources_registered", False):
         return
 

@@ -9,9 +9,9 @@ import inspect
 import json
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
-from mcp.server.fastmcp.tools.base import Tool
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.tools import Tool
 from pydantic_core import to_jsonable_python
 
 from .tool_definitions import TOOL_CONTRACTS
@@ -50,7 +50,7 @@ def _short_case_id(name: str) -> str:
     raise ValueError(f"Invalid ELF case tool name: {name}")
 
 
-def add_case_dispatch_tools(mcp: FastMCP) -> tuple[str, ...]:
+def add_case_dispatch_tools(mcp: MCPServer) -> tuple[str, ...]:
     """Register the consolidated tools and return the per-case tool names to remove."""
     registered = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     cases: dict[str, Tool] = {}
@@ -110,7 +110,7 @@ def add_case_dispatch_tools(mcp: FastMCP) -> tuple[str, ...]:
             }
             return response
         try:
-            result = await tool.run(arguments)
+            result = await tool.run(arguments, None)
         except ToolError as exc:
             response["error"] = {"code": "case_check_failed", "message": str(exc)}
             return response
@@ -126,7 +126,7 @@ def add_case_dispatch_tools(mcp: FastMCP) -> tuple[str, ...]:
     return CASE_TOOL_NAMES
 
 
-def hide_legacy_case_tools(mcp: FastMCP, names: tuple[str, ...]) -> None:
+def hide_legacy_case_tools(mcp: MCPServer, names: tuple[str, ...]) -> None:
     """Remove the direct per-case entry points after the full contract has been applied."""
     for name in names:
         mcp.remove_tool(name)

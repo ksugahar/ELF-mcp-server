@@ -101,8 +101,8 @@ async def _stdio_probe() -> dict[str, object]:
             return {
                 "listed": {"elf_case_check", "elf_case_list"} <= {tool.name for tool in listed.tools},
                 "hidden": "elf_project_feature_inventory_contract_gate" not in {tool.name for tool in listed.tools},
-                "is_error": bool(called.isError),
-                "status": called.structuredContent["result"]["status"],
+                "is_error": bool(called.is_error),
+                "status": called.structured_content["result"]["status"],
             }
 
 

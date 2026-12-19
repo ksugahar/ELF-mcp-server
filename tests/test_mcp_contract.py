@@ -12,10 +12,10 @@ def test_elf_tools_expose_explicit_runtime_contract() -> None:
     assert all(
         getattr(tool.annotations, hint) is not None
         for tool in tools.values()
-        for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+        for hint in ("read_only_hint", "destructive_hint", "idempotent_hint", "open_world_hint")
     )
-    assert mcp._mcp_server.instructions
-    assert mcp._mcp_server.version == __version__
+    assert mcp._lowlevel_server.instructions
+    assert mcp._lowlevel_server.version == __version__
     contract = elf_agentic_profile()["runtime_contract"]
     assert contract["explicit_tool_annotations"] is True
     assert contract["capability_maturity"]["levels"] == list(
@@ -31,9 +31,9 @@ def test_elf_tools_expose_explicit_runtime_contract() -> None:
     assert contract["client_connection_visibility"]["process_local_history_limit"] == 8
     assert contract["client_connection_visibility"]["client_info_notice_logged"] is True
     assert contract["client_connection_visibility"]["product_session_side_effect"] is False
-    assert mcp._mcp_server._caeai_client_info_capture is True
+    assert mcp._caeai_client_info_capture is True
 
 
-def test_mcp_sdk_dependency_stays_on_the_supported_v1_api() -> None:
+def test_mcp_sdk_dependency_stays_on_the_supported_v2_api() -> None:
     pyproject = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"mcp>=1.27,<2"' in pyproject
+    assert '"mcp>=2.0,<3"' in pyproject
