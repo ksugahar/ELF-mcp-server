@@ -28,446 +28,32 @@ res = client.run_mai("USE  MAGIC  3.50\nPRE\n  FILE  MESH  demo.meg\nEND\nSOL  F
 print(res.ok, res.parse_numeric_table(".flx"))
 ```
 
-See [docs/python_usage.md](docs/python_usage.md) (or call `elf_usage("python_client")` / `elf_usage("room_runner")`) for parametric sweeps, motor angle/current-phase sweeps, and time-stepping room-runner examples.
+See [docs/python_usage.md](docs/python_usage.md) (or read the guide sections `python_client` and `room_runner` with `elf_inspect`) for parametric sweeps, motor angle/current-phase sweeps, and time-stepping room-runner examples.
 
 ---
 
-## Features
+## Tools
 
-**67 tools including four canonical typed tools, five Resources/resource templates, and one prompt** provide curated engineering guidance, public sample decks, workflow contracts, motor-design plans, metadata gates, and user-local handoff schemas. Product documentation snapshots and wrapper source are not bundled. The authoritative runtime counts are returned by `elf_overview()`:
+Seven tools, one per step of working with the product. Read the guide first:
+`elf_inspect(queries=[{"kind": "guide"}])` returns how to work, the rules that cause silent
+errors, and an index of sections.
 
-| Tool family | Purpose | Files |
-|---|---|---|
-| `elf_usage(topic)` | 31 curated topics — high-level recipes | (knowledge.py) |
-| `elf_product_detect / elf_product_case_check / elf_product_run` | Detect, validate, and execute an installed MAGIC/ELFIN DLL through guarded Python `ctypes` | user-local product installation; raw outputs stay local |
-| `elf_catalog_page / elf_search / elf_read / elf_contract_gate` | Canonical typed MCP interface | bounded structured responses |
-| `elf://guides/* / elf://corpus/* / elf://topics/{topic}` | Stable MCP Resources | original public summaries |
-| `elf_help_*(...)` | Compatibility access to original summaries | no product-help snapshot |
-| `elf_examples_*(...)` | Compatibility access to original example patterns | no product examples |
-| `elf_sample_decks_*(...)` | Lab-authored ELF-runnable public `.mai`/`.meg` sample decks | 1360 cases, 2720 input files |
-| `elf_recipe_*(...)` | Workflow decision cards for elements, PRE/SOL blocks, outputs, checks, and pitfalls | public-safe recipes |
-| `elf_wiki_*(...)` | Compatibility access to public link summaries | no vendor-wiki text |
-| `elf_python_*(...)` | Compatibility access to public facade contracts | no vendor wrappers/configs |
-| `elf_python_interface_design(topic)` | Public facade/API design above a user-local product backend | policy, schema, backend, validation |
-| `elf_python_api_manual(topic)` | LLM-oriented Python facade manual | call order, lint rules, examples |
-| `elf_python_api_schema / motor_spec_lint / deck_lint / run_contract / meg_generation_plan / 2d_motor_template` | Concrete public Python facade contracts | MotorSpec, DeckBundle, RunRequest, MEG backend routing |
-| `elf_python_motor_observable_contract` | Motor observables | ELF markers, parser keys for a motor study |
-| `elf_python_run_result_parse / run_result_parse_path` | Local result normalization | parsed observables; raw outputs stay local |
-| `elf_public_promotion(...)` | Public-safe promotion copy for the 1360-case corpus | Japanese/English drafts |
+| Tool | Use |
+|---|---|
+| `elf_detect` | Is an ELF installation here, which solvers; no DLL is loaded. |
+| `elf_inspect` | Read-only lookups, batched: guide sections, public sample decks, help and example summaries, recipes, mesh-route plans, starter decks, validation levels. |
+| `elf_build_mesh` | Build `<case>.meg`: from a neutral case description (`case`), from IEmesh script text (`mei_text`), or from nodes and element blocks written directly. |
+| `elf_check_case` | Before a run, without executing anything: `.mai`/`.meg` pairing, planned stages, deck lint, demagnetization step contract. |
+| `elf_run_case` | Solve with the installed product in an isolated worker (explicit confirmation): `mome`, `mome_fiel`, or `torque_sweep`. |
+| `elf_read_results` | Normalized observables from a result payload or directory. |
+| `elf_check_contract` | Check run-result metadata against a contract; with no gate it lists all of them. |
 
-Gates and the `.meg` route planner are called only through `elf_case_check("<case_id>", {inputs})`; `elf_case_list()` lists the case IDs.
+The public sample decks are original ELF-runnable inputs: 1360 cases, 2720 input files (`.mai` and `.meg`), searched with `elf_inspect`.
+Product binaries and licenses are never bundled; raw result files stay in the local case directory.
+`elf_run_case` writes result files into the case directory and needs `confirm_product_execution=True`.
 
-Legacy `_*` index/search/get tools remain for compatibility. New clients should
-prefer Resources plus `elf_catalog_page`, `elf_search`, `elf_read`, and
-`elf_contract_gate`, whose input limits and semantic output schemas are explicit.
-The recipe family also has `elf_plan_workflow(goal)`, which chooses a short
-public-safe recipe sequence from a natural-language analysis goal.
-The sample deck family has `elf_sample_decks_index/search/route/handoff/validation/readiness/motor_readiness/validation_matrix/observable_contracts/cross_validation/duplicates/quality/physics/representatives/get/playbook`
-for ELF-runnable public `.mai`/`.meg` decks. `elf_sample_decks_route(goal)`
-maps a user prompt such as "IPM hairpin motor flux linkage" or
-"WPT misalignment" to the most relevant public deck families, follow-up MCP
-calls, validation levels, and representative `.mai` files.
-`elf_sample_decks_validation()` summarizes the validation level and public
-limitations for the corpus before an agent claims a deck is validated.
-`elf_sample_decks_representatives()` gives a curated first-stop tour through
-the 1360-case corpus. `elf_sample_decks_quality()` summarizes the public
-quality labels: 674 `gold_numeric_invariant` cases, 410
-`silver_observable_contract` cases, and 276 `silver_proxy_energy` cases, and reports publication quality gates for pairing,
-manifest coverage, public-boundary hygiene, solver-output exclusion, and the
-`application/motor` hierarchy. `elf_sample_decks_physics()` maps the corpus to
-physical quantities such as flux linkage, inductance/co-energy, force/torque,
-AC loss, permanent-magnet flux, transformer coupling, WPT coupling, and MRI
-shield response. `elf_sample_decks_validation_matrix()` joins quantities,
-quality labels, validation methods, representative decks, and next MCP calls
-into a prompt-routing audit table. `elf_sample_decks_observable_contracts()`
-audits the 410-case quality upgrade where public `.mai` decks expose the
-expected FLUM/OHM2/FREQ/HBRM/HBCU markers for their mapped physical quantities.
-`elf_sample_decks_cross_validation()` audits whether every
-family has an independent NGSolve cross-check, separates gold dual-invariant
-families from silver proxy-energy families, and lists silver-to-gold upgrade
-candidates. `elf_sample_decks_duplicates()` audits exact duplicate `.mai` +
-`.meg` pairs and separates those deletion candidates from intentional `.mai`
-or `.meg` reuse that MCP clients should collapse or summarize rather than
-delete. `elf_local_simulation_handoff(goal)` turns a prompt into a public-safe
-handoff contract for a user-local ELF/MAGIC runner: selected deck families,
-physical quantities, runner input fields, parser output fields, and the motor
-iteration loop. Use `elf_product_detect()`, `elf_product_case_check(...)`, and
-`elf_product_run(..., confirm_product_execution=True)` to execute the installed
-DLL. The package does not publish or bundle solver outputs.
-`elf_mcp_readiness()` aggregates public quality gates, cross-validation gates,
-duplicate checks, local-runner handoff boundary checks, and key route checks
-into a release-readiness report for maintainers. `elf_motor_readiness()`
-audits the 452-case motor subset across 17 motor families, separates breadth
-from validation-depth gaps, and lists radia-motor / radia-ngsolve targets such
-as back-EMF, cogging torque, Ld/Lq, MTPA, induction slip loss, and reluctance
-torque.
-`elf_public_promotion()` returns public-safe Japanese/English
-promotion copy for the corpus.
-The Python family also has
-`elf_python_team28()`: a compact 28-case seed manifest from the public motor
-cases for ELF Python-interface orchestration. `team28` is not a normal
-ELF GUI/CLI deck-execution workflow. Solver outputs, comparison metrics,
-executable orchestration state, and Python-interface runtime state are not
-bundled.
-`elf_python_interface_design(topic)` defines the public Python facade policy:
-the product-side Python implementation is reference material rather than a
-required dependency, the vendor DLL is an immutable product boundary, and the
-public MCP/Python layer may add typed schemas, deck builders, validators,
-routers, and result contracts above that boundary.
-The concrete facade tools add `MotorSpec` / `DeckBundle` / `RunRequest` /
-`RunResult` vocabulary, dry-run `.mai` lint for requested observables, and
-`.meg` generation routing. IEmesh is this repository's standard ELF meshing route. Use
-`elf_iemesh_compile` to compile a `.mei` script to `.meg`; the planner picks it
-first for 3D and complex geometry. It also offers Netgen for deterministic 2D
-motor cross-sections, constrained LLM templates for 2D drafting, and
-`cubit_to_meg` as a supported alternative for existing first-order Cubit meshes.
-`elf_python_2d_motor_template()` returns a bounded radial-layer / angular-feature
-schema for LLM-assisted 2D drafting before deterministic remeshing.
-`elf_python_motor_observable_contract()` maps a motor study to ELF markers and
-parser keys. This server covers what the installed product can do; it does not
-ship motor design, thermal, NVH, stress or manufacturing planners.
-`elf_python_run_result_parse_path()` is disabled by default. To opt in, set
-`ELF_MCP_RUN_ROOT` to a dedicated result-artifact directory before starting the
-server. The tool rejects paths outside that root; payload-only parsing through
-`elf_python_run_result_parse()` never reads local files.
-### MCP quick start
-
-For MCP clients, start with `elf_overview()` to discover the server surface and
-public boundary. The most useful calls while authoring ELF/MAGIC inputs are:
-
-- `elf_python_api_manual("quickstart")` to load the LLM-oriented Python facade
-  manual: policy, object vocabulary, call order, deck lint, `.meg` generation,
-  local backend contract, validation rules, and examples
-- `elf_sample_decks_route("IPM hairpin motor flux linkage")` to map a user
-  prompt to the right sample family, playbook call, recipe, and representative
-  `.mai` decks
-- `elf_mcp_readiness()` to check release-quality gates before tag push
-- `elf_motor_readiness()` to inspect motor-specific breadth, validation-depth
-  gaps, and radia-motor strengthening targets
-- `elf_case_check("nonlinear_magnetic_conductor_validation_gate", {"summary_json": ...})` to gate
-  mean-B and Joule convergence independently for a same-region nonlinear
-  magnetic conductor; a converged mean field cannot certify unconverged loss
-- `elf_sample_decks_validation()` to check the public validation levels,
-  counts, and limitations before claiming a deck is validated
-- `elf_sample_decks_representatives()` to start from curated first-stop decks
-  across motors, non-motor applications, and numeric validation anchors
-- `elf_sample_decks_quality(label="gold")` to prioritize the strongest public
-  numeric-invariant families
-- `elf_sample_decks_physics(quantity="force")` to inspect physical-quantity
-  coverage before choosing sample decks or making validation claims
-- `elf_sample_decks_validation_matrix(quantity="transformer")` to map prompt
-  intent to physical quantity, quality label, validation method, and first deck
-- `elf_sample_decks_observable_contracts()` to inspect the 410-case
-  observable-contract quality upgrade before publication
-- `elf_sample_decks_cross_validation()` to audit independent cross-validation
-  coverage and find any remaining validation gaps
-- `elf_sample_decks_duplicates()` to check whether apparent duplicates are
-  true `.mai` + `.meg` duplicates or intentional geometry/control reuse
-- `elf_local_simulation_handoff("SPM motor flux linkage sweep")` to prepare
-  the runner/parser contract for a user-local ELF/MAGIC execution layer
-- `elf_public_promotion(audience="ja")` to draft a public-safe Japanese
-  introduction of the 1360-case corpus
-- `elf_plan_workflow("WPT misalignment with conducting shield")` to get both
-  a recipe-level plan and related public sample-deck routes
-- `elf_sample_decks_playbook(limit=20, family="pm_square")` for compact cards
-  over the public PM motor decks
-- `elf_sample_decks_playbook(limit=20, family="spm")` for surface-PM motor
-  decks with stator coils, rotor/stator iron, and pickup coils
-- `elf_sample_decks_playbook(limit=20, family="srm")` for switched-reluctance
-  motor decks with salient iron and phase-pair excitation
-- `elf_sample_decks_playbook(limit=20, family="induction_cage_10")` for induction
-  motor cage decks with transient eddy-current pickup patterns
-- `elf_sample_decks_playbook(limit=20, query="Loop13 motor")` for extra IPM,
-  wound-field synchronous, axial-flux PM, linear PM, and stepper motor decks
-- `elf_sample_decks_playbook(limit=20, family="application")` for transformer
-  MRI gradient-coil, WPT coupled-coil, induction-heating, and accelerator
-  electromagnet application decks, plus actuator, maglev, separator, brake,
-  NDT probe, magnetic-gear, voice-coil, relay/solenoid, Hall-sensor fixture,
-  and electromagnetic-clutch decks
-- `elf_sample_decks_playbook(limit=20, query="Loop10")` for the 10-cycle
-  learning-loop decks across WPT, MRI, SR motor, SPM, IH, reluctance motor,
-  hysteresis motor, transformer, and accelerator electromagnet families
-- `elf_sample_decks_playbook(limit=20, query="Loop11")` for actuator,
-  maglev bearing, magnetic separator, eddy-current brake, and NDT probe decks
-- `elf_sample_decks_playbook(limit=20, query="Loop12")` for magnetic gear,
-  voice-coil actuator, relay solenoid, Hall-sensor fixture, and
-  electromagnetic-clutch decks
-- `elf_sample_decks_playbook(limit=20, query="Loop13 application")` for WPT
-  misalignment, MRI gradient sequence, transformer leakage, IH susceptor, and
-  accelerator corrector decks
-- `elf_sample_decks_route("numeric validation anchor FLUM invariant")` for
-  decks whose ELF `FLUM` ratios/signs and independent NGSolve proxy invariants
-  are both checked
-- `elf_sample_decks_route("FLUM law current linearity superposition")` for
-  64 numeric FLUM-law decks that validate magnetic flux linkage against
-  current, turns, sign, distance, symmetry, superposition, and cancellation
-  invariants
-- `elf_sample_decks_route("inductance co-energy FLUM turn scaling")` for
-  100 numeric decks validating `FLUM`-derived inductance `L = Phi/I` and
-  co-energy `W = 1/2 sum(I Phi)` across current, turns, distance, symmetry,
-  superposition, and add/cancel energy invariants
-- `elf_sample_decks_route("force torque co-energy gradient")` for 100 numeric
-  decks validating `FLUM`-derived co-energy force/torque-gradient behavior
-  across distance-force sign, current-square scaling, mirror/lateral
-  symmetry, angular `dW/dtheta`, and balanced-torque invariants
-- `elf_sample_decks_route("AC loss frequency square OHM2")` for 100 numeric
-  MOMC/FREQ/OHM2 decks validating AC-loss proxy behavior across frequency
-  square, current square, resistivity inverse, distance decay, symmetry,
-  add/cancel, thickness, width, and combined `I-f-rho` scaling invariants
-- `elf_sample_decks_route("magnetic circuit air gap HBCU")` for 100 numeric
-  MMB8T/HBUN/HBCU decks validating magnetic-circuit proxy behavior across
-  B-H slope, air-gap reluctance, core area/depth, current/turn scaling,
-  mirror sanity, return-yoke continuity, and add/cancel bias invariants
-- `elf_sample_decks_route("permanent magnet HBRM polarity FLUM")` for 100
-  numeric MWL8T/HBRM/HBCN/VEC3 decks validating permanent-magnet pickup
-  behavior across remanence scaling, distance decay, magnet dimensions,
-  magnetization angle, polarity reversal, symmetry, add/cancel, array count,
-  and pickup-turn scaling invariants
-- `elf_sample_decks_search("HBCN FLUM", ext="mai")` to find reusable input
-  patterns
-- `elf_sample_decks_search("SPM HBRM FLUM", ext="mai")` to find surface-PM
-  motor setup patterns
-- `elf_sample_decks_search("SRM reluctance FLUM", ext="mai")` to find
-  switched-reluctance motor setup patterns
-- `elf_sample_decks_search("WPT MOMC FLUM", ext="mai")` to find wireless
-  power-transfer AC coupling patterns
-- `elf_sample_decks_search("MRI OHM2 FREQ", ext="mai")` to find AC shielding
-  and eddy-current setup patterns
-- `elf_sample_decks_search("induction motor cage OHM2 FLUM", ext="mai")` to find
-  induction-motor cage and pickup setup patterns
-- `elf_sample_decks_search("Loop13 wound-field synchronous FLUM", ext="mai")`
-  to find wound-field synchronous motor setup patterns
-- `elf_sample_decks_search("Loop13 stepper motor detent FLUM", ext="mai")` to
-  find stepper motor setup patterns
-- `elf_sample_decks_search("accelerator electromagnet FLUM", ext="mai")` to
-  find coil/yoke electromagnet setup patterns
-- `elf_sample_decks_search("IH induction-heating MOMC", ext="mai")` to find
-  induction-heating AC conductor setup patterns
-- `elf_sample_decks_search("Loop11 actuator plunger FLUM", ext="mai")` to find
-  solenoid/plunger actuator setup patterns
-- `elf_sample_decks_search("Loop11 NDT eddy-current probe OHM2", ext="mai")` to
-  find eddy-current inspection probe setup patterns
-- `elf_sample_decks_search("Loop12 magnetic gear HBCN FLUM", ext="mai")` to
-  find PM magnetic-gear setup patterns
-- `elf_sample_decks_search("Loop12 electromagnetic clutch OHM2", ext="mai")` to
-  find AC clutch and conducting-plate setup patterns
-- `elf_sample_decks_search("Loop13 WPT misalignment OHM2", ext="mai")` to find
-  wireless-power-transfer misalignment setup patterns
-- `elf_sample_decks_get("application/motor/pm_cosine_pickup_72/pm001/pm001.mai")` to open a
-  concrete public deck
-- `elf_python_team28()` to inspect the Python-interface seed manifest
-- `elf_python_interface_design("overview")` to inspect the public Python
-  facade contract, product-Python reference policy, immutable DLL boundary,
-  motor schemas, backend protocol, validation gates, and vendor proposal
-- `elf_python_api_schema("spm")` to get the concrete public MotorSpec,
-  DeckBundle, RunRequest, and RunResult vocabulary plus a JSON template
-- `elf_python_deck_lint(mai_path="application/motor/pm_cosine_pickup_72/pm001/pm001.mai", requested_observables="flux_linkage,back_emf_constant")`
-  to dry-run check a public `.mai` deck before local execution
-- `elf_python_run_contract("SPM motor back EMF sweep", motor_type="spm")` to
-  prepare a user-local backend request contract without calling product code
-- `elf_python_run_result_parse_path(run_path="<local run directory>")` to
-  normalize completed user-local JSON/CSV/text result files without returning
-  raw output text or local paths
-- `elf_python_run_result_parse(payload="torque_nm=0.82\nloss_w=12.5")` to
-  normalize local/private results into parsed observables
-- `elf_python_motor_observable_contract(motor_type="ipm", study="dq_inductance")`
-  to map studies to ELF markers, parser keys, validation checks, and AGE targets
-- `elf_case_check("meg_generation_plan", {"goal": "2D SPM motor cross-section", "dimension": "2d"})`
-  to choose Cubit, Netgen 2D, or constrained LLM 2D `.meg` generation paths
-- `elf_python_2d_motor_template("spm", pole_pairs=4, stator_slots=48)` to
-  create a bounded 2D drafting template before Netgen remeshing and validation
-
-This MCP server provides documentation, public input-deck retrieval, public
-facade contracts, and open-validation script generation. It does not launch
-ELF, execute product solvers, manage product licenses, or publish raw validation
-outputs.
-
-### ELF/MAGIC application input authoring
-
-ELF/MAGIC is useful for magnetostatic and AC magnetic input authoring when the
-model is expressed as `.mai` analysis control plus `.meg` mesh data. This server
-turns that knowledge into MCP tools:
-
-- 452 public motor input-deck pairs under `application/motor/`, covering
-  2-pole, 4-pole, 6-pole, 8-pole,
-  cosine-remanence PM pickup families, 10 explicit SPM motor examples, and
-  10 SRM switched-reluctance examples, 10 induction cage examples, plus
-  loop-reviewed SPM, SR motor, synchronous-reluctance motor, hysteresis motor,
-  plus Loop13 IPM, wound-field synchronous, axial-flux PM,
-  linear PM, and stepper families
-- 908 public non-motor application input-deck pairs covering transformer core/pickup
-  coupling, MRI gradient-coil/eddy-current shield patterns, WPT coupled coils,
-  IH induction-heating workpieces, accelerator electromagnets, actuator
-  plungers, maglev bearings, magnetic separators, eddy-current brakes,
-  NDT eddy-current probes, magnetic gears, voice-coil actuators,
-  relay solenoids, Hall-sensor fixtures, electromagnetic clutches, WPT
-  misalignment, MRI gradient sequences, transformer leakage, IH susceptors,
-  accelerator corrector magnets, 10 compact numeric-validation anchor decks, and 64
-  numeric FLUM-law validation decks, plus 100 numeric inductance/co-energy
-  validation decks, 100 numeric force/torque-gradient validation decks, and
-  100 numeric AC-loss validation decks, plus 100 numeric magnetic-circuit
-  validation decks and 100 numeric permanent-magnet/magnetization validation
-  decks, plus 100 numeric transformer-coupling validation decks
-- playbook cards that expose each deck's SOL blocks, PRE keywords, element
-  families, feature tags, and reuse hints
-- representative cards that identify first-stop examples and why each is a
-  good seed for agent-assisted authoring
-- quality labels that distinguish `gold_numeric_invariant` families,
-  410-case `silver_observable_contract` families, and broader
-  `silver_proxy_energy` families
-- physical-quantity coverage that links examples to FLUM-based flux linkage,
-  inductance/co-energy, force/torque-gradient, AC-loss, magnetic-circuit,
-  permanent-magnet, transformer-coupling, WPT, MRI, actuator, and accelerator
-  quantities without bundling solver outputs
-- observable-contract audits that require 410 selected public cases to expose
-  the expected FLUM/OHM2/FREQ/HBRM/HBCU markers for their physical quantities
-- cross-validation audits that require every public family to have an
-  independent NGSolve check and distinguish `gold_numeric_invariant`,
-  `silver_observable_contract`, and `silver_proxy_energy` coverage
-- curated motor topics for air-gap field, flux linkage/back-EMF pickup,
-  polarity/angle conventions, force outputs, and eddy-current setup
-- Python-interface `team28` seed manifest for higher-level orchestration,
-  without bundling runtime state or solver outputs
-
-Useful entry points are `elf_usage(topic="ipm_motor")`,
-`elf_usage(topic="motor_radia_bridge")`,
-`elf_recipe_search("motor pickup")`, and
-`elf_sample_decks_route("IPM hairpin motor flux linkage")`,
-`elf_sample_decks_playbook(limit=50, family="pm_square")`,
-`elf_sample_decks_playbook(family="spm")`, or
-`elf_sample_decks_playbook(family="srm")`, or
-`elf_sample_decks_playbook(family="induction_cage_10")`, or
-`elf_sample_decks_playbook(query="motor")`, or
-`elf_sample_decks_playbook(query="Loop13 motor")`. For non-motor applications,
-start with `elf_sample_decks_playbook(family="application")`,
-`elf_sample_decks_search("transformer FLUM")`,
-`elf_sample_decks_search("WPT MOMC FLUM")`, or
-`elf_sample_decks_search("MRI OHM2 FREQ")`,
-`elf_sample_decks_search("IH induction-heating MOMC")`, or
-`elf_sample_decks_search("accelerator electromagnet FLUM")`,
-`elf_sample_decks_search("Loop11 actuator plunger FLUM")`, or
-`elf_sample_decks_search("Loop11 NDT eddy-current probe OHM2")`,
-`elf_sample_decks_search("Loop12 magnetic gear HBCN FLUM")`, or
-`elf_sample_decks_search("Loop12 electromagnetic clutch OHM2")`, or
-`elf_sample_decks_search("Loop13 WPT misalignment OHM2")`, or
-`elf_sample_decks_search("FLUM law superposition")`, or
-`elf_sample_decks_route("inductance co-energy FLUM turn scaling")`, or
-`elf_sample_decks_route("force torque co-energy gradient")`, or
-`elf_sample_decks_route("AC loss frequency square OHM2")`, or
-`elf_sample_decks_route("magnetic circuit air gap HBCU")`, or
-`elf_sample_decks_route("permanent magnet HBRM polarity FLUM")`.
-
-### Public `.meg` mesh generation
-
-For normal ELF/MAGIC authoring, the canonical mesh path is:
-
-```text
-.mei (mesh script) --> IEmesh / mesh750.exe --> .meg
-```
-
-For the bundled public sample corpus, the `.meg` files are generated as small
-ASCII ELF/MAGIC mesh decks directly by lab-authored Python generators. The
-writer emits `BOOK MEP 3.50`, `MGSC`, `MGR1` node records, and 8-node element
-connectivity records such as `MMB8T`, `MCL8T`, `MAB8T`, and `MWL8T`. Cubit is
-not used for these compact public examples.
-
-IEmesh (`elf_iemesh_compile`) is the default route in this repository. Cubit
-is supported as an alternative for CAD-driven meshes: `elf_mcp_server.cubit_to_meg`
-writes `.meg` from an external Python that imports Cubit's `cubit` module (see
-`elf_usage(topic="meg_export")`). The `elf_meg_write` tool and
-`elf_mcp_server.meg_writer` write `.meg` from plain node/block data. The
-published examples keep the geometry deliberately inspectable and
-dependency-free.
-
-### User-local material and particle definitions
-
-`elf_usage("local_definitions")` reads imported material/excitation parameters,
-point pairs, and signed particle charge/mass from
-`~/.elf_mcp/definitions.json`. These product reference data are user-local and
-are not bundled in the package or included in `elf_usage("all")`.
-Point pairs retain their source conventions; verify unit flags before use.
-
-### Public lint
-
-Before publishing, run:
-
-```bash
-python -m pytest
-elf-mcp-server --selftest
-elf-mcp-policy-lint
-```
-
-`elf-mcp-policy-lint` checks the public package boundary: no private validation
-paths, no unrelated commercial-tool references, no bundled solver outputs
-inside the public sample decks, and exact agreement with
-`public_samples/VALIDATED_MANIFEST.json` and
-`public_samples/PUBLICATION_BATCHES.json`. Only sample families marked
-`validation: passed` in that manifest are intended for publication.
-The manifest records the public verification level for each family:
-`ngsolve_proxy_energy` or `ngsolve_numeric_invariant`. All 1360 public sample
-decks are cross-checked with an independent NGSolve proxy-field energy gate
-before they are listed. The numeric-validation anchor decks and numeric
-FLUM-law decks go one level further; the numeric inductance/co-energy decks
-also require `FLUM`-derived `L = Phi/I` and `W = 1/2 sum(I Phi)` invariants.
-The numeric force/torque-gradient decks add `FLUM`-derived co-energy
-finite-difference checks for `dW/dx` and angular `dW/dtheta` trends.
-The numeric AC-loss decks add MOMC/FREQ/OHM2 decks with AC `FLUM` series
-checks and NGSolve proxy invariants for `P ~ I^2 f^2 / rho` trends.
-The numeric magnetic-circuit decks add MMB8T/HBUN/HBCU decks with `FLUM`
-sanity checks and NGSolve proxy invariants for B-H slope, air-gap reluctance,
-core area/depth, return-yoke, and add/cancel bias trends.
-The numeric permanent-magnet decks add MWL8T/HBRM/HBCN/VEC3 decks with
-`FLUM` sanity checks and NGSolve proxy invariants for remanence, PM volume,
-magnetization angle, polarity reversal, add/cancel, array count, and pickup
-turn scaling trends.
-The numeric transformer-coupling decks add MMB8T/HBUN/HBCU transformer-core
-decks with primary/secondary `FLUM` sanity checks and NGSolve proxy invariants
-for current/turn scaling, turns ratio, B-H slope, air-gap leakage, winding
-span, core area/depth, secondary offset, and buck/boost superposition trends.
-Analytic `FLUM`-contract invariants and independent NGSolve proxy invariants
-must both pass. No product execution or product-result data is used as public
-evidence in this manifest.
-MCP clients can inspect this contract with `elf_sample_decks_validation()`;
-the broad proxy gate is intentionally not claimed as a full absolute field,
-force, torque, or loss agreement suite.
-The publication batch manifest groups the validated baseline into deterministic
-100-case checkpoints: 13 full checkpoints and a 60-case remainder, 1360 cases total.
-No additional cases are required for this baseline. A future optional
-100-case checkpoint would be 1400 cases.
-
-Bundled data consists of repository-owned public input decks, validation
-manifests, original summaries, schemas, and contracts. Product manuals, help
-pages, wiki text, example files, wrappers, configuration files, binaries, and
-solver outputs are excluded. See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
-
-### Curated topics (`elf_usage`)
-
-Returns documentation on:
-
-- **File formats**: `.mai` (analysis input), `.mei` (mesh script), `.meg` (compiled mesh)
-- **Solvers**: MAGIC (magnetostatic, transient, AC), ELFIN (electrostatic), BEAM (particle tracking)
-- **Eddy current**: MAB / MAT / MBB elements, time-stepping, sinusoidal AC (SOL MOMC)
-- **Element types**: full catalog with DOF counts and symmetry restrictions (3D / 2D / Axisym)
-- **B-H curves**: anisotropy (HBA1/HBA2), recoil, extrapolation
-- **Motor workflows**: IPM Ld/Lq plus a radia-mcp/open-FEA concept bridge for air-gap field, torque, flux linkage/back-EMF, lamination, and eddy-current studies
-- **Inductance**: Lsc (JIS) and Ll (IEEJ) with 6 samples
-- **Magnetization / demagnetization** (MAGNE2)
-- **Convergence** troubleshooting, error codes (160+ ELF-Q/E/W codes)
-- **Force methods**: FORC vs FORT vs FIXB
-- **Tools**: IEmesh, Wmap3, MagFilter2, MaiEditor3, ELF/Bench
-
-Available topics:
-```
-all, overview, mai_format, mei_format, meg_format,
-magic, elfin, beam, element_types, bh_curves,
-sol_commands, mei_commands, ipm_motor, motor_radia_bridge, inductance,
-magnetization, examples, meg_export, treasure_box,
-sinusoidal, anisotropy, sted, meshing, convergence,
-force_methods, errors, iemesh, tools,
-licensing, python_api, live_drive, force_gap_contract
-```
-
----
+Typical order: `elf_detect`, `elf_inspect`, write the deck (or describe the case neutrally),
+`elf_build_mesh`, `elf_check_case`, `elf_run_case`, `elf_read_results`, `elf_check_contract`.
 
 ## Installation
 
@@ -476,7 +62,7 @@ pip install ELF-mcp-server
 ```
 
 The current PyPI distribution name is `ELF-mcp-server`. The installed console
-scripts remain lowercase: `elf-mcp-server` and `elf-mcp-policy-lint`.
+scripts remain lowercase: `elf-mcp-server` and `elf-mcp-policy-lint`. It requires `mcp>=2.4.0,<3`.
 
 Verify:
 ```bash
@@ -494,9 +80,9 @@ accepted.
 Recommended call order:
 
 ```text
-elf_product_detect()
-elf_product_case_check(case_directory="<work-copy>", case_name="<case>", solver="MAGIC")
-elf_product_run(
+elf_detect()
+elf_check_case(case_directory="<work-copy>", case_name="<case>", solver="MAGIC")
+elf_run_case(
     case_directory="<work-copy>",
     case_name="<case>",
     solver="MAGIC",
@@ -505,7 +91,7 @@ elf_product_run(
 )
 ```
 
-`elf_product_run` writes product result files in the supplied work directory.
+`elf_run_case` writes product result files in the supplied work directory.
 Use a work copy when source inputs must remain pristine. The default response
 contains status, timing, native call names, and fresh-file metadata only.
 Native console text is returned only when `include_native_diagnostics=True` is
@@ -520,7 +106,7 @@ cylinder at mid-gap closed by two discs). The `.mai` is not modified; angles and
 set through `SET_MOV1` and `SET_AMP1`, and the force is read with `GET_FORT`.
 
 ```text
-elf_product_run(
+elf_run_case(
     case_directory="<work-copy>", case_name="<case>", solver="MAGIC",
     workflow="torque_sweep", confirm_product_execution=True, timeout_seconds=1200,
     sweep={
@@ -547,7 +133,7 @@ functions to 5e-7. It has not been compared with a reference solver.
 a role (iron, magnet, coil, stress surface) and a material, magnet directions, coil phases and turns,
 which parts move, the three-phase excitation and a torque sweep. `elf_mcp_server.case_writers`
 turns it into `.mei` and `.mai` text and returns the matching `sweep` request for
-`elf_product_run(workflow="torque_sweep")`:
+`elf_run_case(workflow="torque_sweep")`:
 
 ```python
 from elf_mcp_server.case_ir import load_case
@@ -593,7 +179,7 @@ Add to your MCP config:
 ```bash
 elf-mcp-server --selftest
 ```
-Iterates through all curated topics and asserts non-empty documentation.
+Lists the tools and runs read-only lookups; no product is loaded.
 
 ---
 

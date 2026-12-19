@@ -1180,10 +1180,8 @@ def build_validation_matrix(
         representatives = representative_paths_for_family(fam, limit=3)
         short_family = fam.rsplit("/", 1)[-1]
         recommended_calls = [
-            f'elf_sample_decks_route("{prow["title"]}")',
-            f'elf_sample_decks_playbook(limit=10, family="{short_family}")',
-            f'elf_sample_decks_validation(family="{short_family}")',
-            f'elf_sample_decks_cross_validation(family="{short_family}")',
+            'elf_inspect (route)',
+            'elf_inspect (validation)',
         ]
 
         for key in quantity_keys:
@@ -1521,22 +1519,7 @@ def build_validation_summary(
         "level_filter": level or "",
         "limitations": list(VALIDATION_LIMITATIONS),
         "recommended_calls": [
-            'elf_sample_decks_validation(level="ngsolve_numeric_invariant")',
-            'elf_sample_decks_validation(family="numeric_transformer_coupling")',
-            'elf_sample_decks_validation(family="numeric_permanent_magnet")',
-            'elf_sample_decks_validation(family="numeric_magnetic_circuit")',
-            'elf_sample_decks_validation(family="numeric_ac_loss")',
-            'elf_sample_decks_validation(family="numeric_force_torque")',
-            'elf_sample_decks_validation(family="numeric_inductance_energy")',
-            'elf_sample_decks_validation(family="numeric_flum_law")',
-            'elf_sample_decks_validation(family="numeric_validation")',
-            'elf_sample_decks_route("transformer coupling turns ratio HBCU FLUM")',
-            'elf_sample_decks_route("permanent magnet HBRM polarity FLUM")',
-            'elf_sample_decks_route("magnetic circuit air gap HBCU")',
-            'elf_sample_decks_route("AC loss frequency square OHM2")',
-            'elf_sample_decks_route("force torque co-energy gradient")',
-            'elf_sample_decks_route("inductance co-energy FLUM turn scaling")',
-            'elf_sample_decks_route("FLUM law current linearity superposition")',
-            'elf_sample_decks_route("numeric validation anchor FLUM invariant")',
+            'elf_inspect (validation)',
+            'elf_inspect (route)',
         ],
     }

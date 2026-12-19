@@ -338,10 +338,9 @@ def route_sample_decks(goal: str, limit: int = 5) -> list[dict[str, Any]]:
                 "recipe": rule["recipe"],
                 "representative_decks": examples,
                 "next_calls": [
-                    f'elf_sample_decks_validation(family="{family.rsplit("/", 1)[-1]}")',
-                    f'elf_sample_decks_playbook(limit=10, family="{family.rsplit("/", 1)[-1]}")',
-                    f'elf_sample_decks_search("{rule["query"]}", ext="mai")',
-                    f'elf_recipe_get("{rule["recipe"]}")',
+                    'elf_inspect (validation)',
+                    'elf_inspect (search, source samples)',
+                    'elf_inspect (read, source recipes)',
                 ],
             }
         )
@@ -351,7 +350,7 @@ def route_sample_decks(goal: str, limit: int = 5) -> list[dict[str, Any]]:
 def format_sample_deck_routes(routes: list[dict[str, Any]], goal: str) -> str:
     """Format goal-to-sample routes for MCP clients."""
     if not routes:
-        return f"No sample-deck route found for '{goal}'. Try elf_sample_decks_search(goal, ext='mai')."
+        return f"No sample-deck route found for '{goal}'. Try elf_inspect (search, source samples)."
     lines = [
         f"# Sample-deck route for: {goal}",
         "",

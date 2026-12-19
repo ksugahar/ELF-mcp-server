@@ -1,0 +1,124 @@
+"""The guide a client reads first, plus the MCP resources and prompt."""
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from .elf_knowledge import get_elf_documentation, list_curated_topics
+
+
+CORE = """\
+# ELF/MAGIC MCP guide
+
+## How to work
+1. `elf_detect` - is the product installed here, and which version.
+2. `elf_inspect` - guide sections, public sample decks, summaries and recipes.
+3. Write the `.mai` (and `.mei`) with your own file tools, in a work directory - or describe the
+   case by physical intent (guide section `case_description`) and let `elf_build_mesh(case=...)`
+   write both.
+4. `elf_build_mesh` - compile `.mei` with IEmesh (the standard route) or write `.meg` directly.
+5. `elf_check_case` - before every run: input pairing and deck lint.
+6. `elf_run_case` - solve with the installed product (needs explicit confirmation);
+   `workflow="torque_sweep"` solves once per rotor angle and returns the torque.
+7. `elf_read_results` - normalized observables; `elf_check_contract` - result consistency.
+
+Batch independent lookups in one `elf_inspect` call.
+
+## Rules that cause silent errors
+- A coil's current passes through each coil element's cross section. If one coil side is
+  split into n equal parallel elements, give AMP1 = I/n and divide the summed FLUM by n.
+- The coil element's node order sets the physical current direction. State the intended
+  direction when writing `.meg` and check the reported one.
+- `THIN <MID> <thickness>` takes metres, not model units.
+- MAGIC 3-D solids are hexahedra and wedges; tetrahedra and pyramids are rejected.
+- 2-D decks need nodes exactly in the model plane (K: z=0, R: y=0).
+- Thin back iron needs a saturating B-H curve; a constant permeability can drift with mesh.
+- A coil section's `COI1` NB1 NB2 divisions change the field integral: 8 8 and 1 1 gave torques up
+  to 0.75 % apart on the test motor.
+- Report the solver's warnings before interpreting any number.
+
+## Boundary
+The package ships original summaries and public input decks. It never ships product
+binaries or solver outputs; run results stay in your local directory.
+"""
+
+CASE_DESCRIPTION = """\
+# Neutral case description (schema `elf.case-ir.v0`)
+
+A JSON object by physical intent; `elf_build_mesh(case=...)` turns it into `.mei` and `.mai`.
+Lengths are in `length_unit_m` (0.001 = mm), angles in degrees. Unknown keys are errors.
+
+- `materials`: name -> `{"kind": "linear", "mu_r"}` or `{"kind": "permanent_magnet", "br_T", "mu_r_recoil"}`.
+- `parts` (in order; material ids are assigned 1, 2, ...; a stress surface takes three):
+  `name`, `role` (iron | magnet | coil | stress_surface), `material` (iron, magnet), `shape`,
+  optional `pattern` {count, angle_deg} (rotational copy about z), `magnet_direction`
+  (radial_out | radial_in), `phase` (A | B | C) and `turns` (coil).
+- shapes: `cylinder` {radius, height, divisions[3]}; `sector` {r_inner, r_outer, angle_start_deg,
+  angle_end_deg, height, divisions[3]}; `tooth_coil` {center_radius, angle_deg, inner_tangential,
+  inner_axial, radial_thickness, band_thickness, corner, divisions[1]} (a closed ring around a tooth);
+  `closed_cylinder_surface` {radius, half_height, divisions {around, axial, caps_radial}} (the MCM
+  stress surface in the air gap, outward normals).
+- `motion`: {axis "z", origin, moving_parts}; `excitation`: three_phase_synchronous {amp_A,
+  pole_pairs, phase_deg, sequence 1 | -1}; `analysis`: torque_sweep {angles_deg {start_deg,
+  stop_deg, step_deg}, stress_part, component}.
+
+The reply of `elf_build_mesh` has the material id per part and the `sweep` request for
+`elf_run_case(workflow="torque_sweep")`. Find the current phase that maximizes the mean torque with a
+short sweep first, and check the phase sequence: the wrong one gives a mean near zero.
+"""
+
+_OWN_SECTIONS = {"case_description": ("Neutral case description and the torque sweep it feeds.", CASE_DESCRIPTION)}
+
+_EXTRA_SECTIONS = {
+    "local_definitions": "User-local material and particle definitions.",
+    "python_client": "Using the ElfClient Python API.",
+    "room_runner": "Reusing the matrix across rotation steps.",
+    "analysis_methods": "Which analysis method fits which problem.",
+}
+
+
+def sections() -> dict[str, str]:
+    """Return section IDs and one-line descriptions."""
+    return {**dict(list_curated_topics()), **_EXTRA_SECTIONS, **{k: v[0] for k, v in _OWN_SECTIONS.items()}}
+
+
+def guide_text(section: str = "") -> str:
+    """Return the core guide with its index, or one section."""
+    if not section:
+        index = "\n".join(f"- `{key}` - {text}" for key, text in sorted(sections().items()))
+        return f"{CORE}\n## Sections\n{index}\n"
+    if section not in sections():
+        raise ValueError(f"unknown guide section {section!r}; available: {', '.join(sorted(sections()))}")
+    if section in _OWN_SECTIONS:
+        return _OWN_SECTIONS[section][1]
+    return get_elf_documentation(section)
+
+
+def register_guide(mcp: Any) -> None:
+    """Register the guide resources and the analysis prompt."""
+
+    @mcp.resource("elf://guide", name="elf_guide", title="ELF guide", mime_type="text/markdown")
+    def guide_resource() -> str:
+        return guide_text()
+
+    @mcp.resource("elf://guide/{section}", name="elf_guide_section", title="ELF guide section",
+                  mime_type="text/markdown")
+    def section_resource(section: str) -> str:
+        return guide_text(section)
+
+    @mcp.prompt()
+    def new_elf_analysis(geometry: str, solver: Literal["MAGIC", "ELFIN", "BEAM"] = "MAGIC") -> str:
+        """Set up a new ELF analysis."""
+        steps = {
+            "MAGIC": "define coils (MCL), iron and magnets; evaluation contour (MCO) after SPACE",
+            "ELFIN": "define conductors (ESC), dielectrics and potentials; contour (ECO) after SPACE",
+            "BEAM": "solve the fields with MAGIC or ELFIN first, then define the beam source nodes",
+        }
+        name = solver.upper()
+        if name not in steps:
+            raise ValueError("solver must be one of MAGIC, ELFIN, or BEAM")
+        return (
+            f"Set up a {name} analysis for: {geometry}\n\n"
+            "First read the guide: elf_inspect(queries=[{\"kind\": \"guide\"}]).\n"
+            f"Then write the .mei mesh script ({steps[name]}), compile it with elf_build_mesh,\n"
+            "write the .mai, run elf_check_case, and only then elf_run_case.\n"
+        )

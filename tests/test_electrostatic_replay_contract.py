@@ -4,9 +4,7 @@ import json
 from elf_mcp_server.electrostatic_replay_contract import (
     electrostatic_replay_contract_gate,
 )
-from elf_mcp_server.server import elf_electrostatic_replay_contract_gate
-
-
+from _gate_tool import elf_electrostatic_replay_contract_gate
 def _summary() -> dict:
     identity = "a" * 64
     return {

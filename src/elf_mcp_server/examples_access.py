@@ -141,7 +141,7 @@ def get_example(rel_path: str, max_chars: int = 30000) -> dict[str, Any]:
             return {
                 "path": rel_path,
                 "error": f"not found (try one of: {candidates[:5]})" if candidates
-                         else "not found in the public pattern corpus (use elf_examples_index)",
+                         else "not found in the public pattern corpus (use elf_inspect (search, source examples))",
             }
 
     text = meta.get("text", "")

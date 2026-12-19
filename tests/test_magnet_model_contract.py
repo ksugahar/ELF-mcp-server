@@ -1,9 +1,7 @@
 import json
 
 from elf_mcp_server.magnet_model_contract import magnet_model_producer_contract_gate
-from elf_mcp_server.server import elf_magnet_model_producer_contract_gate
-
-
+from _gate_tool import elf_magnet_model_producer_contract_gate
 def _summary():
     return {
         "execution_route": "direct_solver_exe_no_gui",

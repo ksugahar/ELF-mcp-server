@@ -2,9 +2,7 @@ import copy
 import json
 
 from elf_mcp_server.beam_trajectory_contract import beam_trajectory_run_contract_gate
-from elf_mcp_server.server import elf_beam_trajectory_run_contract_gate
-
-
+from _gate_tool import elf_beam_trajectory_run_contract_gate
 def _summary():
     return {
         "solver_family": "BEAM",

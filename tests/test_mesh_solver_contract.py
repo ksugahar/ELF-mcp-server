@@ -1,9 +1,7 @@
 import json
 
 from elf_mcp_server.mesh_solver_contract import mesh_solver_pipeline_gate
-from elf_mcp_server.server import elf_mesh_solver_pipeline_gate
-
-
+from _gate_tool import elf_mesh_solver_pipeline_gate
 def _summary():
     return {
         "execution_route": "direct_solver_exe_no_gui",

@@ -542,18 +542,16 @@ def audit_wheel(wheel: Path | str) -> list[str]:
                     issues.append(f"{path.name}:{name}: contains private marker {marker!r}")
         required = {
             "elf_mcp_server/runtime.py",
-            "elf_mcp_server/handlers.py",
-            "elf_mcp_server/handlers_core.py",
-            "elf_mcp_server/handlers_knowledge.py",
-            "elf_mcp_server/handlers_motor.py",
-            "elf_mcp_server/handlers_gates.py",
-            "elf_mcp_server/handlers_reference.py",
+            "elf_mcp_server/tools.py",
+            "elf_mcp_server/guide.py",
+            "elf_mcp_server/gates.py",
             "elf_mcp_server/selftest.py",
             "elf_mcp_server/tool_definitions.py",
-            "elf_mcp_server/mcp_resources.py",
             "elf_mcp_server/models.py",
             "elf_mcp_server/product_runner.py",
             "elf_mcp_server/_product_worker.py",
+            "elf_mcp_server/case_ir.py",
+            "elf_mcp_server/case_writers.py",
         }
         missing = sorted(item for item in required if item.lower() not in lower_names)
         issues.extend(f"{path.name}: missing required runtime file {item}" for item in missing)

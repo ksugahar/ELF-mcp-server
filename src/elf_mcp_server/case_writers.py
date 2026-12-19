@@ -3,7 +3,7 @@
 Material ids are assigned in part order starting at 1; a ``closed_cylinder_surface`` takes three
 (side, top cap, bottom cap). The stress surface is written after ``SPACE`` as MAGIC expects.
 The ``.mai`` holds one ``SOL MOME`` step (TIME 0): rotor angles and currents of a sweep are set
-through ``elf_product_run(workflow="torque_sweep")`` using the ``sweep`` dictionary returned here.
+through ``elf_run_case(workflow="torque_sweep")`` using the ``sweep`` dictionary returned here.
 """
 from __future__ import annotations
 

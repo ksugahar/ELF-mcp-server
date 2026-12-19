@@ -82,7 +82,7 @@ def build_meg_generation_plan(
         "iemesh": {
             "strength": "the product's own mesh-script route; the default for 3D and complex geometry in this repository",
             "minimum_contract": [
-                ".mei mesh script (IEmesh / mesh750.exe, `elf_iemesh_compile`)",
+                ".mei mesh script (IEmesh / mesh750.exe, `elf_build_mesh`)",
                 "material and region labels",
                 "element-family labels mapped to ELF/MAGIC",
                 "compiled .meg plus paired .mai lint",

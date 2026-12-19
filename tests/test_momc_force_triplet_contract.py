@@ -6,9 +6,7 @@ import json
 from elf_mcp_server.momc_force_triplet_contract import (
     momc_force_triplet_contract_gate,
 )
-from elf_mcp_server.server import elf_momc_force_triplet_contract_gate
-
-
+from _gate_tool import elf_momc_force_triplet_contract_gate
 def summary() -> dict:
     source_files = [
         {"name": name, "bytes": 100, "sha256": "a" * 64}

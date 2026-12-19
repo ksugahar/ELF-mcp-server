@@ -5,9 +5,7 @@ import json
 from elf_mcp_server.charged_particle_replay_contract import (
     charged_particle_replay_contract_gate,
 )
-from elf_mcp_server.server import elf_charged_particle_replay_contract_gate
-
-
+from _gate_tool import elf_charged_particle_replay_contract_gate
 def _fixture() -> dict[str, object]:
     return {
         "schema": "elf-charged-particle-replay-metadata/v1",

@@ -4,9 +4,7 @@ import json
 from elf_mcp_server.magnetization_group_contract import (
     magnetization_group_handoff_contract_gate,
 )
-from elf_mcp_server.server import elf_magnetization_group_handoff_contract_gate
-
-
+from _gate_tool import elf_magnetization_group_handoff_contract_gate
 def summary() -> dict:
     run = {
         "solver_exit_code": 0,

@@ -4,7 +4,7 @@ The supported route is an *external* Python process that imports Cubit's
 ``cubit`` module itself (``load_cubit``); the elf-mcp server and Cubit's
 embedded Python never run this.  Run it as a script or call
 ``export_meg_from_file``.  Where Cubit is unavailable use the IEMesh route
-(``elf_iemesh_compile``).  Pure Python, no compiled plugin.
+(``elf_build_mesh``).  Pure Python, no compiled plugin.
 
     python -I -B cubit_to_meg.py model.cub5 out.meg --dim T --labels 1:MMB,2:none
 

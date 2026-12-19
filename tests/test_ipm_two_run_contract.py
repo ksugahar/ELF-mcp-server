@@ -2,9 +2,7 @@ import copy
 import json
 
 from elf_mcp_server.ipm_two_run_contract import ipm_two_run_ldlq_contract_gate
-from elf_mcp_server.server import elf_ipm_two_run_ldlq_contract_gate
-
-
+from _gate_tool import elf_ipm_two_run_ldlq_contract_gate
 def _summary():
     return {
         "pole_pairs": 2,

@@ -5,9 +5,7 @@ import json
 import math
 
 from elf_mcp_server.emfm_star_power_contract import emfm_star_power_contract_gate
-from elf_mcp_server.server import elf_emfm_star_power_balance_gate
-
-
+from _gate_tool import elf_emfm_star_power_balance_gate
 def _phasor_map(mids: list[int], magnitude: float) -> dict[str, list[float]]:
     return {
         str(mid): [

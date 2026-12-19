@@ -2,9 +2,7 @@ import copy
 import json
 
 from elf_mcp_server.flux_linkage_contract import flux_linkage_inductance_contract_gate
-from elf_mcp_server.server import elf_flux_linkage_inductance_contract_gate
-
-
+from _gate_tool import elf_flux_linkage_inductance_contract_gate
 def _case(case_id, role, matrix):
     return {
         "case_id": case_id,

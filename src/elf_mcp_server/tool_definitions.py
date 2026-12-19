@@ -1,8 +1,4 @@
-"""Explicit safety contracts for every public tool.
-
-Every registered tool, including the local product execution bridge, is
-classified here instead of inferring safety from its name or prose.
-"""
+"""Explicit safety contracts for every public tool."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,143 +14,16 @@ class ToolContract:
     open_world: bool
 
 
-READ_ONLY_TOOL_NAMES = (
-    "elf_overview",
-    "elf_agentic_profile",
-    "elf_product_detect",
-    "elf_product_case_check",
-    "elf_catalog_page",
-    "elf_search",
-    "elf_read",
-    "elf_contract_gate",
-    "elf_usage",
-    "elf_suggest_example",
-    "elf_case_list",
-    "elf_case_check",
-    "elf_mcp_readiness",
-    "elf_motor_readiness",
-    "elf_help_index",
-    "elf_help_search",
-    "elf_examples_index",
-    "elf_examples_search",
-    "elf_examples_get",
-    "elf_examples_playbook",
-    "elf_sample_decks_index",
-    "elf_sample_decks_search",
-    "elf_sample_decks_route",
-    "elf_local_simulation_handoff",
-    "elf_sample_decks_get",
-    "elf_sample_decks_playbook",
-    "elf_sample_decks_representatives",
-    "elf_sample_decks_validation",
-    "elf_sample_decks_quality",
-    "elf_sample_decks_physics",
-    "elf_sample_decks_validation_matrix",
-    "elf_sample_decks_observable_contracts",
-    "elf_sample_decks_cross_validation",
-    "elf_sample_decks_duplicates",
-    "elf_public_promotion",
-    "elf_python_team28",
-    "elf_python_interface_design",
-    "elf_python_api_manual",
-    "elf_python_api_schema",
-    "elf_python_motor_spec_lint",
-    "elf_python_deck_lint",
-    "elf_python_pm_demag_step_lint",
-    "elf_python_run_contract",
-    "elf_python_run_result_parse",
-    "elf_python_run_result_parse_path",
-    "elf_python_motor_observable_contract",
-    "elf_python_meg_generation_plan",
-    "elf_python_2d_motor_template",
-    "elf_python_phase_flux_run_contract_gate",
-    "elf_ipm_two_run_ldlq_contract_gate",
-    "elf_mesh_solver_pipeline_gate",
-    "elf_magnet_model_producer_contract_gate",
-    "elf_magnetization_group_handoff_contract_gate",
-    "elf_demagnetization_run_contract_gate",
-    "elf_transient_induced_current_contract_gate",
-    "elf_source_off_relaxation_contract_gate",
-    "elf_flux_linkage_inductance_contract_gate",
-    "elf_leakage_inductance_contract_gate",
-    "elf_emfm_star_power_balance_gate",
-    "elf_complex_field_run_contract_gate",
-    "elf_force_pair_run_contract_gate",
-    "elf_material_force_contrast_contract_gate",
-    "elf_force_method_profile_contract_gate",
-    "elf_momc_force_triplet_contract_gate",
-    "elf_rotating_conductor_periodic_contract_gate",
-    "elf_two_winding_frequency_contract_gate",
-    "elf_conductive_shield_frequency_contract_gate",
-    "elf_beam_trajectory_run_contract_gate",
-    "elf_charged_particle_replay_contract_gate",
-    "elf_product_corpus_replay_contract_gate",
-    "elf_electrostatic_replay_contract_gate",
-    "elf_age_torque_replay_contract_gate",
-    "elf_history_harmonic_replay_contract_gate",
-    "elf_project_feature_inventory_contract_gate",
-    "elf_nonlinear_magnetic_conductor_validation_gate",
-    "elf_recipe_index",
-    "elf_recipe_search",
-    "elf_recipe_get",
-    "elf_plan_workflow",
-    "elf_help_get",
-    "elf_wiki_index",
-    "elf_wiki_search",
-    "elf_wiki_get",
-    "elf_python_index",
-    "elf_python_search",
-    "elf_python_get",
-)
-
-
-def _title(name: str) -> str:
-    return " ".join(part.upper() if part in {"elf", "mcp", "api", "ipm"} else part.capitalize() for part in name.split("_"))
-
-
 TOOL_CONTRACTS = {
-    name: ToolContract(
-        name=name,
-        title=_title(name),
-        read_only=True,
-        destructive=False,
-        idempotent=True,
-        open_world=name in {
-            "elf_python_run_result_parse_path",
-            "elf_product_detect",
-            "elf_product_case_check",
-        },
+    contract.name: contract
+    for contract in (
+        # name, title, read_only, destructive, idempotent, open_world
+        ToolContract("elf_detect", "Detect ELF product", True, False, True, True),
+        ToolContract("elf_inspect", "Inspect guide and public decks", True, False, True, False),
+        ToolContract("elf_check_case", "Check case before a run", True, False, True, True),
+        ToolContract("elf_build_mesh", "Build .meg mesh", False, True, False, True),
+        ToolContract("elf_run_case", "Run ELF product", False, True, False, True),
+        ToolContract("elf_read_results", "Read run results", True, False, True, True),
+        ToolContract("elf_check_contract", "Check result contract", True, False, True, False),
     )
-    for name in READ_ONLY_TOOL_NAMES
 }
-
-TOOL_CONTRACTS["elf_product_run"] = ToolContract(
-    name="elf_product_run",
-    title="ELF Product Run",
-    read_only=False,
-    destructive=True,
-    idempotent=False,
-    open_world=True,
-)
-
-TOOL_CONTRACTS["elf_iemesh_compile"] = ToolContract(
-    name="elf_iemesh_compile",
-    title="ELF IEmesh Compile",
-    read_only=False,
-    destructive=False,
-    idempotent=True,
-    open_world=True,
-)
-
-TOOL_CONTRACTS["elf_meg_write"] = ToolContract(
-    name="elf_meg_write",
-    title="ELF MEG Write",
-    read_only=False,
-    destructive=False,
-    idempotent=False,
-    open_world=False,
-)
-
-
-if len(TOOL_CONTRACTS) != len(READ_ONLY_TOOL_NAMES) + 3:
-    raise RuntimeError("duplicate public tool name in explicit contract registry")

@@ -6,7 +6,7 @@ from elf_mcp_server.hysteresis_harmonic_replay_contract import (
     history_harmonic_replay_contract_gate,
     hysteresis_harmonic_replay_contract_gate,
 )
-from elf_mcp_server.server import (
+from _gate_tool import (
     elf_history_harmonic_replay_contract_gate,
     elf_hysteresis_harmonic_replay_contract_gate,
 )

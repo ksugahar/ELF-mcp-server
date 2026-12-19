@@ -8,9 +8,7 @@ import pytest
 from elf_mcp_server.force_method_profile_contract import (
     force_method_profile_contract_gate,
 )
-from elf_mcp_server.server import elf_force_method_profile_contract_gate
-
-
+from _gate_tool import elf_force_method_profile_contract_gate
 def _summary() -> dict:
     case_roles = {
         "element_force": "MR02_01",

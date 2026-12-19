@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import json
 import pytest
 
 from elf_mcp_server import meg_writer as mw
@@ -121,10 +122,24 @@ def test_public_sample_decks_round_trip():
         assert mw.parse_meg(mw.format_meg(mesh)) == mesh, f
 
 
+
+def elf_meg_write(nodes, blocks, out_path=None, **kwargs):
+    """Old meg-write behaviour through elf_build_mesh (direct writing, no product needed)."""
+    from pathlib import Path
+
+    from elf_mcp_server.tools import elf_build_mesh
+
+    if out_path is None:
+        result = elf_build_mesh(nodes=nodes, blocks=blocks, **kwargs)
+    else:
+        path = Path(out_path)
+        result = elf_build_mesh(work_dir=str(path.parent), case_name=path.stem, nodes=nodes, blocks=blocks, **kwargs)
+    result["written"] = result.get("meg_path")
+    return json.dumps(result)
+
 def test_mcp_tool_writes_and_reports_errors(tmp_path):
     import json
 
-    from elf_mcp_server.handlers import elf_meg_write
 
     nodes = {str(k): list(v) for k, v in CUBE.items()}
     blocks = [{"prefix": "mmb", "shape": "hex8",
@@ -139,7 +154,6 @@ def test_mcp_tool_writes_and_reports_errors(tmp_path):
     bad = json.loads(elf_meg_write(nodes, [{"prefix": "ZZZ", "shape": "hex8",
                                             "connectivity": []}]))
     assert not bad["ok"]
-    assert not json.loads(elf_meg_write(nodes, blocks, out_path=str(tmp_path / "x.txt")))["ok"]
 
 
 class _StubCubit:
@@ -271,9 +285,6 @@ def test_orient_to_z_matches_public_direction_and_corners():
 
 
 def test_mcp_tool_reports_and_orients_coils(tmp_path):
-    import json
-    from elf_mcp_server.handlers import elf_meg_write
-
     nodes = {str(k): list(map(float, v)) for k, v in _CUBIT_NODES.items()}
     blocks = [{"prefix": "MCL", "shape": "hex8", "connectivity": [list(_CUBIT_ORDER)], "group_id": 10}]
     r = json.loads(elf_meg_write(nodes, blocks))

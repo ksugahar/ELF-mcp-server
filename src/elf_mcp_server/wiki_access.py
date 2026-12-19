@@ -81,7 +81,7 @@ def get_wiki_page(name: str, max_chars: int = 30000) -> dict[str, Any]:
             return {
                 "name": name,
                 "error": f"not found (similar: {candidates[:5]})" if candidates
-                         else "not found in the public summary corpus (use elf_wiki_index)",
+                         else "not found in the public summary corpus (use elf_inspect with source wiki)",
             }
     text = meta.get("text", "")
     truncated = len(text) > max_chars

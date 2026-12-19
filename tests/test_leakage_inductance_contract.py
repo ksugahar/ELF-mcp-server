@@ -4,9 +4,7 @@ import json
 from elf_mcp_server.leakage_inductance_contract import (
     leakage_inductance_contract_gate,
 )
-from elf_mcp_server.server import elf_leakage_inductance_contract_gate
-
-
+from _gate_tool import elf_leakage_inductance_contract_gate
 def _route(role):
     row = {
         "route_role": role,

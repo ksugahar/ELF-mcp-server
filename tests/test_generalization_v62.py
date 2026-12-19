@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import math
 
-from elf_mcp_server.server import elf_force_method_profile_contract_gate
+from _gate_tool import elf_force_method_profile_contract_gate
 from elf_mcp_server.v62_identity import MAO_HARMONIC, SECTOR, validate_source_v62_identity
 from test_force_method_profile_contract import _summary
 

@@ -1,6 +1,6 @@
 import json
 
-from elf_mcp_server.server import elf_transient_induced_current_contract_gate
+from _gate_tool import elf_transient_induced_current_contract_gate
 from elf_mcp_server.transient_induced_current_contract import transient_induced_current_contract_gate
 
 

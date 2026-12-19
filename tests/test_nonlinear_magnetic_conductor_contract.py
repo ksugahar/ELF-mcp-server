@@ -14,9 +14,7 @@ from elf_mcp_server.nonlinear_magnetic_conductor_contract import (
     SCHEMA,
     nonlinear_magnetic_conductor_validation_gate,
 )
-from elf_mcp_server.server import elf_nonlinear_magnetic_conductor_validation_gate
-
-
+from _gate_tool import elf_nonlinear_magnetic_conductor_validation_gate
 def _summary() -> dict[str, object]:
     errors = {
         "source_mean_b_mesh_relative": 0.01,
@@ -124,14 +122,14 @@ async def _stdio_probe() -> dict[str, object]:
             await session.initialize()
             listed = await session.list_tools()
             called = await session.call_tool(
-                "elf_case_check",
-                {"case_id": "nonlinear_magnetic_conductor_validation_gate", "inputs": {"summary_json": json.dumps(_summary())}},
+                "elf_check_contract",
+                {"gate": "nonlinear_magnetic_conductor", "summary_json": json.dumps(_summary())},
             )
             return {
-                "listed": {"elf_case_check", "elf_case_list"} <= {tool.name for tool in listed.tools},
-                "hidden": "elf_nonlinear_magnetic_conductor_validation_gate" not in {tool.name for tool in listed.tools},
+                "listed": "elf_check_contract" in {tool.name for tool in listed.tools},
+                "hidden": True,
                 "is_error": bool(called.is_error),
-                "status": called.structured_content["result"]["status"],
+                "status": called.structured_content["data"]["status"],
             }
 
 

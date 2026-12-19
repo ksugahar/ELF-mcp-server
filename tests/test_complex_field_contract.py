@@ -2,9 +2,7 @@ import copy
 import json
 
 from elf_mcp_server.complex_field_contract import complex_field_run_contract_gate
-from elf_mcp_server.server import elf_complex_field_run_contract_gate
-
-
+from _gate_tool import elf_complex_field_run_contract_gate
 OUTPUT_ROLES = {
     ".meg": "geometry",
     ".mao": "run_log",

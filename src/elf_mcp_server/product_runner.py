@@ -521,7 +521,7 @@ def run_product_case(
         "fresh_outputs": fresh,
         "raw_outputs_returned_by_mcp": False,
         "next_call": (
-            "elf_python_run_result_parse_path(run_path=<same local directory>)"
+            "elf_read_results(run_path=<same local directory>)"
             if ok
             else "inspect the bounded worker diagnostics and correct the local case"
         ),

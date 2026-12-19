@@ -1,4 +1,4 @@
-"""Small MCP runtime core; domain handlers live in separate modules."""
+"""Small MCP runtime core; the tools live in tools.py."""
 from __future__ import annotations
 
 import functools
@@ -10,12 +10,17 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 
 SERVER_NAME = "elf-mcp-server"
-SERVER_TITLE = "ELF MCP Server"
 SERVER_INSTRUCTIONS = (
-    "This public server provides documentation, input contracts, and guarded execution of a "
-    "user-local product DLL through Python ctypes. Start with elf_overview; call "
-    "elf_product_detect and elf_product_case_check before elf_product_run. Product binaries "
-    "are never bundled, execution requires explicit confirmation, and raw result files stay local."
+    "Work with the ELF/MAGIC electromagnetic analysis product: look up public guidance and "
+    "sample decks, build meshes, check inputs, run an installed product and read its results.\n"
+    "Read the guide first, every session: elf_inspect(queries=[{\"kind\": \"guide\"}]) returns how "
+    "to work here, the rules that cause silent errors, and an index of sections.\n"
+    "Order: elf_detect, elf_inspect, write the deck with your own file tools (or describe the case "
+    "neutrally and let elf_build_mesh write both files), elf_build_mesh, elf_check_case, "
+    "elf_run_case, elf_read_results, elf_check_contract.\n"
+    "elf_run_case needs explicit confirmation and writes result files into the case directory; "
+    "workflow torque_sweep returns torque against rotor angle. "
+    "Product binaries are never bundled and raw results stay local."
 )
 
 

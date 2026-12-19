@@ -34,6 +34,6 @@ def test_wrapper_keeps_unexpected_errors_and_the_signature() -> None:
 
 
 def test_registered_product_tool_reports_a_missing_directory_to_the_client() -> None:
-    tool = mcp._tool_manager.get_tool("elf_product_case_check")
+    tool = mcp._tool_manager.get_tool("elf_check_case")
     with pytest.raises(ToolError, match="case_directory"):
         tool.fn(case_directory="Z:/no/such/directory", case_name="case")

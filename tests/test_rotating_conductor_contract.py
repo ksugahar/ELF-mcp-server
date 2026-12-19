@@ -2,9 +2,7 @@ import copy
 import json
 
 from elf_mcp_server.rotating_conductor_contract import rotating_conductor_periodic_contract_gate
-from elf_mcp_server.server import elf_rotating_conductor_periodic_contract_gate
-
-
+from _gate_tool import elf_rotating_conductor_periodic_contract_gate
 def _summary():
     return {
         "execution_route": "direct_mesh_and_solver_exe_no_gui",

@@ -37,124 +37,23 @@ def test_original_public_corpus_loads_without_product_dumps():
     assert not any(name.endswith("_dump.json") for name in os.listdir(package_dir))
 
 
-def test_original_example_playbook_cards_public_safe():
-    from elf_mcp_server.example_playbook import build_example_cards, format_example_cards
-    cards = build_example_cards(limit=100)
-    assert len(cards) == 4
-    assert sum(1 for c in cards if c["solver"] == "MAGIC") == 2
-    text = format_example_cards(cards)
-    assert "public/magic/magnetostatic.mai" in text
-    assert "public/elfin/electrostatic.mai" in text
-    assert "public/beam/trajectory.mai" in text
-    assert "C:\\" not in text
-    assert "_cross" + "val" not in text
-
-
 def test_tool_surface_and_no_work_family():
-    from elf_mcp_server.server import mcp, elf_agentic_profile, elf_overview
-    tools = asyncio.run(mcp.list_tools())
-    names = [t.name for t in tools]
-    assert len(names) >= 25
-    assert "elf_case_check" in names and "elf_case_list" in names
-    assert "elf_examples_playbook" in names
-    assert "elf_recipe_search" in names
-    assert "elf_recipe_get" in names
-    assert "elf_plan_workflow" in names
-    assert "elf_mcp_readiness" in names
-    assert "elf_motor_readiness" in names
-    assert "elf_sample_decks_index" in names
-    assert "elf_sample_decks_get" in names
-    assert "elf_sample_decks_route" in names
-    assert "elf_sample_decks_playbook" in names
-    assert "elf_sample_decks_validation" in names
-    assert "elf_sample_decks_representatives" in names
-    assert "elf_sample_decks_quality" in names
-    assert "elf_sample_decks_physics" in names
-    assert "elf_sample_decks_validation_matrix" in names
-    assert "elf_sample_decks_observable_contracts" in names
-    assert "elf_sample_decks_cross_validation" in names
-    assert "elf_sample_decks_duplicates" in names
-    assert "elf_local_simulation_handoff" in names
-    assert "elf_public_promotion" in names
-    assert "elf_python_team28" in names
-    assert "elf_python_interface_design" in names
-    assert "elf_python_api_manual" in names
-    assert "elf_python_api_schema" in names
-    assert "elf_python_motor_spec_lint" in names
-    assert "elf_python_deck_lint" in names
-    assert "elf_python_pm_demag_step_lint" in names
-    assert "elf_python_run_contract" in names
-    assert "elf_python_run_result_parse" in names
-    assert "elf_python_run_result_parse_path" in names
-    assert "elf_python_motor_observable_contract" in names
-    assert "elf_python_meg_generation_plan" not in names
-    assert "elf_python_2d_motor_template" in names
-    assert "elf_agentic_profile" in names
-    assert "elf_product_detect" in names
-    assert "elf_product_case_check" in names
-    assert "elf_product_run" in names
-    assert "elf_project_feature_inventory_contract_gate" not in names
-    assert "elf_nonlinear_magnetic_conductor_validation_gate" not in names
-    overview = elf_overview()
-    overview_text = str(overview)
-    assert overview["n_tools"] == len(names)
-    assert "public_boundary" in overview
-    assert "recommended_calls" in overview
-    assert "elf_python_interface_design" in overview_text
-    assert "COMSOL" not in overview_text
-    assert "internal" + ":" not in overview_text
-    assert "S:" + "\\" not in overview_text
+    from elf_mcp_server.server import mcp
 
-    profile = elf_agentic_profile()
-    profile_text = str(profile)
-    assert profile["schema"] == "cae-ai-lab.agentic-mcp-profile.v1"
-    assert profile["execution_policy"]["executes_solver"] is True
-    assert profile["execution_policy"]["execution_backend"].startswith("isolated Python")
-    assert profile["execution_policy"]["ships_solver_outputs"] is False
-    assert "runtime_vs_skills" in profile["reference_runtime_pattern"]
-    assert "elf_mcp_readiness" in profile["recommended_first_calls"]
-    balanced = profile["balanced_learning"]
-    assert balanced["policy"] == "equal_capability_gain_v1"
-    assert balanced["stage_count"] == 10
-    assert len({row["capability_id"] for row in balanced["stages"]}) == 10
-    assert set(balanced["workflow_roles"]) == {"detect", "check", "run", "test"}
-    assert balanced["self_check"]["status"] == "ok"
-    from elf_mcp_server.learning_quality import validate_balanced_learning_profile
-    bad = {**balanced, "stages": [dict(row) for row in balanced["stages"]]}
-    bad["stages"][3]["negative_control"] = ""
-    assert validate_balanced_learning_profile(bad)["status"] == "needs_attention"
-    assert "S:" + "\\" not in profile_text
-    assert "W:" + "\\" not in profile_text
-    assert "C:" + "\\" not in profile_text
+    tools = asyncio.run(mcp.list_tools())
+    names = sorted(t.name for t in tools)
+    assert names == [
+        "elf_build_mesh", "elf_check_case", "elf_check_contract", "elf_detect",
+        "elf_inspect", "elf_read_results", "elf_run_case",
+    ]
     # publish boundary: the private work-examples corpus tools were removed and
-    # must never come back into the public package. Public workflow planning is
-    # allowed; private work-example corpus tools are not.
+    # must never come back into the public package.
     forbidden = ("elf_work", "work_examples", "work_examples_", "elf_examples_work")
     assert not any(any(token in n for token in forbidden) for n in names), names
-
-
-
-
-def test_python_interface_design_public_policy():
-    from elf_mcp_server.python_interface_design import (
-        build_python_interface_design,
-        format_python_interface_design,
-    )
-
-    design = build_python_interface_design()
-    text = format_python_interface_design(design)
-    assert design["schema_version"] == "elf-python-interface-design/v1"
-    assert "product_python_is_reference_not_required" in text
-    assert "vendor_dll_is_immutable_boundary" in text
-    assert "public_api_may_expand_above_product_python" in text
-    assert "MotorSpec" in text
-    assert "RunRequest / RunResult" in text
-    assert "S:" + "\\" not in text
-    assert "_cross" + "val" not in text
+    assert len(mcp._lowlevel_server.instructions) < 1500
 
 
 def test_python_facade_schema_lint_and_generation_plan(tmp_path, monkeypatch):
-    from elf_mcp_server.python_api_manual import build_python_api_manual, format_python_api_manual
     from elf_mcp_server.python_facade import (
         build_meg_generation_plan,
         build_motor_observable_contract,
@@ -488,21 +387,6 @@ def test_python_facade_schema_lint_and_generation_plan(tmp_path, monkeypatch):
     assert template_2d["meg_generation_path"] == "llm_2d_template_then_netgen_2d_remesh"
     assert any(feature["name"] == "surface_pm_pole" for feature in template_2d["angular_features"])
     assert any("template is a draft" in rule for rule in template_2d["hard_validation_rules"])
-
-    manual = format_python_api_manual(build_python_api_manual("quickstart"))
-    assert "ELF/MAGIC Python Facade API Manual" in manual
-    assert "LLM Call Order" in manual
-    assert "elf_python_deck_lint" in manual
-    assert "Cubit mesh export" in manual
-    assert "Netgen 2D" in manual
-    assert "Product-side Python is reference material" in manual
-    assert "elf_product_detect()" in manual
-    assert "elf_product_case_check" in manual
-    assert "elf_product_run" in manual
-    assert "confirm_product_execution=True" in manual
-    assert "isolated Python ctypes worker" in manual
-    assert "prepares RunRequest only" not in manual
-    assert "S:" + "\\" not in manual
 
 
 def test_public_sample_decks_are_runnable_inputs_only():
@@ -1056,7 +940,7 @@ def test_public_sample_decks_are_runnable_inputs_only():
     route = route_sample_decks("I want an IPM hairpin motor flux linkage deck", limit=3)
     assert route
     route_text = format_sample_deck_routes(route, "IPM hairpin motor flux linkage")
-    assert "elf_sample_decks_playbook" in route_text
+    assert "elf_inspect" in route_text
     wpt_route = route_sample_decks("WPT misalignment with a conducting shield", limit=2)
     assert wpt_route[0]["family"] == "application/wpt_misalignment_10"
     outer_route = route_sample_decks("BLDC outer rotor motor", limit=2)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import json
 
-from elf_mcp_server.server import elf_two_winding_frequency_contract_gate
+from _gate_tool import elf_two_winding_frequency_contract_gate
 from elf_mcp_server.two_winding_frequency_contract import (
     two_winding_frequency_contract_gate,
 )

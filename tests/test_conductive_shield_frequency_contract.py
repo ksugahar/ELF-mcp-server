@@ -6,9 +6,7 @@ import json
 from elf_mcp_server.conductive_shield_frequency_contract import (
     conductive_shield_frequency_contract_gate,
 )
-from elf_mcp_server.server import elf_conductive_shield_frequency_contract_gate
-
-
+from _gate_tool import elf_conductive_shield_frequency_contract_gate
 def _summary() -> dict:
     replay = {
         "model_role": "baseline",

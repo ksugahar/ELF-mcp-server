@@ -1,7 +1,7 @@
 import copy
 import json
 
-from elf_mcp_server.server import elf_source_off_relaxation_contract_gate
+from _gate_tool import elf_source_off_relaxation_contract_gate
 from elf_mcp_server.source_off_relaxation_contract import (
     source_off_relaxation_contract_gate,
 )

@@ -6,9 +6,7 @@ import json
 from elf_mcp_server.material_force_contrast_contract import (
     material_force_contrast_contract_gate,
 )
-from elf_mcp_server.server import elf_material_force_contrast_contract_gate
-
-
+from _gate_tool import elf_material_force_contrast_contract_gate
 def _summary() -> dict:
     common = {
         "mesh_exit_code": 0,

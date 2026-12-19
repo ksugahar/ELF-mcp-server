@@ -1,8 +1,18 @@
-"""Package entry point and compatibility exports for ELF MCP Server."""
+"""Entry point of the ELF MCP server."""
 from __future__ import annotations
 
-from .handlers import *  # noqa: F401,F403 - stable public import surface
-from .handlers import main
+import sys
+
+from .tools import mcp
+
+
+def main() -> None:
+    if "--selftest" in sys.argv:
+        from .selftest import run_selftest
+
+        run_selftest()
+        return
+    mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":

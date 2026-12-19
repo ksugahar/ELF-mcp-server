@@ -255,7 +255,7 @@ Only `SOL BEAM` (trajectory computation).
 | `FREQ` | Frequency [Hz] (MOMC only) | `FREQ 0 1000` |
 
 For observed `EIEM n` behavior in static `SOL MOME` with `MMB8T`,
-see the EIEM section of `elf_usage("magic")`. Preserve the distinction between
+see the EIEM section of `elf_inspect(kind=guide, section=magic)`. Preserve the distinction between
 an omitted line and an explicit `EIEM 0` when reproducing a deck.
 
 ### NONL Convergence Strategy
@@ -1416,12 +1416,12 @@ comfortably in air, away from magnet/iron boundaries.
 
 ## Useful Starting Points
 
-- `elf_usage("ipm_motor")`: vendor IPM Ld/Lq workflow and example files.
-- `elf_usage("force_methods")`: FORC/FORT/FIXB comparison.
-- `elf_usage("anisotropy")`: lamination and anisotropic material setup.
-- `elf_usage("sted")`: steady-state eddy-current motion.
-- `elf_examples_search("MT06")`: IPM cogging-torque tutorial files.
-- `elf_examples_search("Motor1")`: IPM Ld/Lq example files.
+- `elf_inspect(kind=guide, section=ipm_motor)`: vendor IPM Ld/Lq workflow and example files.
+- `elf_inspect(kind=guide, section=force_methods)`: FORC/FORT/FIXB comparison.
+- `elf_inspect(kind=guide, section=anisotropy)`: lamination and anisotropic material setup.
+- `elf_inspect(kind=guide, section=sted)`: steady-state eddy-current motion.
+- `elf_inspect(kind=search, source=examples, query="MT06")`: IPM cogging-torque tutorial files.
+- `elf_inspect(kind=search, source=examples, query="Motor1")`: IPM Ld/Lq example files.
 """
 
 # ============================================================
@@ -1755,7 +1755,7 @@ MEG_EXPORT = """\
 # MEG generation: IEmesh (default) and Cubit (supported)
 
 **Default route in this repository: IEmesh.** Write a `.mei` mesh script and
-compile it with `elf_iemesh_compile` (mesh750) to `.meg`. Use it first for new
+compile it with `elf_build_mesh` (mesh750) to `.meg`. Use it first for new
 work; it needs no Cubit.
 
 **Cubit is supported as an alternative** for existing first-order Cubit
@@ -1790,7 +1790,7 @@ and tri 5 is a different element). The exporter therefore keys elements by
 (kind, id) and unions these with the surface members. Not yet verified through
 MAGIC: tri/quad mixes in a solve, DIM R.
 
-From plain node/block data (no Cubit), call the `elf_meg_write` MCP tool or
+From plain node/block data (no Cubit), call the `elf_build_mesh` MCP tool or
 `meg_writer.blocks_to_mesh` + `write_meg`.
 
 ## Coil current direction (MCL8T)
@@ -1813,7 +1813,7 @@ export_meg_from_file("coil.cub5", "coil.meg", dim="T",
 ```
 CLI: `--coil-axis 1:+z [--orient-coils]` (also `1:0,0,1`) (prints each coil MID's direction).
 Without `coil_axes` only a twist check runs (the four 1-5/2-6/3-7/4-8 edges
-must agree within 20 deg) and `coil_report(mesh)` / the `elf_meg_write`
+must agree within 20 deg) and `coil_report(mesh)` / the `elf_build_mesh`
 result `coil_directions` show the direction you got. Orientation only
 rotates a hex's own local frame (no mirroring), coordinates are untouched.
 `coil_axes` takes a signed axis (`"+z"`) or an (x, y, z) vector; for curved or
@@ -1886,11 +1886,11 @@ EXAMPLES_CATALOG = """\
 
 Located in `C:\\ELF600\\examples\\`.
 
-Use `elf_examples_playbook(limit=100)` for compact cards over 100 example
+Use `elf_inspect (search, source examples)` for compact cards over 100 example
 analyses. Each card summarizes paired `.mai`/`.mei`/`.model` files, detected
 SOL blocks, element families, feature tags (for example `flux-linkage`,
 `maxwell-force`, `eddy-current`, `sinusoidal-ac`, `motor`), and a reuse hint.
-Then call `elf_examples_get(path)` for the raw template.
+Then call `elf_inspect(kind=read, source=examples, id=path)` for the raw template.
 
 ## beam/ -- Charged Particle Beam Tracking
 | Example | Description |
@@ -2106,7 +2106,7 @@ pnputil /scan-devices
 ```
 
 ## See also
-- `elf_usage("tools")` for the ELF application tools.
+- `elf_inspect(kind=guide, section=tools)` for the ELF application tools.
 - The Sentinel run-time (HASP driver) is installed together with ELF by the ELF
   setup package; it is not shipped as a standalone installer.
 """
@@ -2319,7 +2319,7 @@ ELFIN does not have `GET_FORT`, `GET_FLUM`, or `GET_EMFM`.
   `__exit__` does **not** call `STOP_DLL()` for this reason.
 - **`from magtypes import *`**: This also imports `numpy as np` into the calling
   namespace (magtypes.py imports numpy at module level).
-- **A completed run is not a result**: the guarded `elf_product_run` workflows
+- **A completed run is not a result**: the guarded `elf_run_case` workflows
   `mome` and `mome_fiel` stop after the moment solution and `GET_FIEL`. The
   `SOL FIXA` / `FLUM` block of a sample deck is not executed, so no flux
   linkage, inductance, force or torque is produced even when the worker
@@ -2346,14 +2346,14 @@ ELFIN does not have `GET_FORT`, `GET_FLUM`, or `GET_EMFM`.
   out, dim, labels)`, or `python -I -B cubit_to_meg.py model.cub5 out.meg
   --dim T --labels 1:MMB,2:none`); not through Exodus or Nastran files and not
   from Cubit's embedded Python. For the standard ELF route, use IEmesh
-  (`elf_iemesh_compile`, `IEmeshBuilder` in `python_client`).
+  (`elf_build_mesh`, `IEmeshBuilder` in `python_client`).
   `read_meg` returns the same structure for a round-trip check.
 
 ## See also
-- `elf_usage("magic")` — MAGIC solver details, .mai keywords, element types
-- `elf_usage("elfin")` — ELFIN solver, D-E curves
-- `elf_usage("examples")` — Example models (MBCL magnetostatic, ABCL/BBCL transient)
-- `elf_usage("bh_curves")` — B-H table format and extrapolation rules
+- `elf_inspect(kind=guide, section=magic)` — MAGIC solver details, .mai keywords, element types
+- `elf_inspect(kind=guide, section=elfin)` — ELFIN solver, D-E curves
+- `elf_inspect(kind=guide, section=examples)` — Example models (MBCL magnetostatic, ABCL/BBCL transient)
+- `elf_inspect(kind=guide, section=bh_curves)` — B-H table format and extrapolation rules
 """
 
 
@@ -2391,7 +2391,7 @@ FORCE_GAP_OBSERVABLE_CONTRACT = """\
 Use this contract when a MAGIC force observable from `SOL FORC`, `SOL FORT`, or
 `SOL FIXB` is being promoted into an open validation row.  This contract tool
 does not launch a run or publish product result files; use the guarded local
-`elf_product_*` ctypes sequence on a work copy before preparing a public-safe row.
+`elf_run_case` ctypes sequence on a work copy before preparing a public-safe row.
 
 ## Minimum row schema
 
@@ -2744,7 +2744,7 @@ def get_elf_documentation(topic: str = "all") -> str:
             "- **周波数応答・渦電流解析**: `FREQ` + `OHM2` / 導体要素（MAB/MAT/MBB）で複素磁界・損失を評価。\n"
             "- **タイムステップ過渡・回転解析**: `SOL STEP` + ルームランナー（周期回転メッシュ時の行列・LU 再利用）。\n"
             "- **電圧源・回路連成**: `VOLT` / 回路要素を組み合わせ、回転数・印加電圧条件での電流・トルクを評価。\n"
-            "- **メッシュ生成（IEmesh）**: `IEmeshBuilder` または `elf_iemesh_compile` で `.mei` → `.meg` を自動生成。\n"
+            "- **メッシュ生成（IEmesh）**: `IEmeshBuilder` または `elf_build_mesh` で `.mei` → `.meg` を自動生成。\n"
         )
     if topic == "all":
         return "\n\n".join(document for _, document in _TOPICS.values())

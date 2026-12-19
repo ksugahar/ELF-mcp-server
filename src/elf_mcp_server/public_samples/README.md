@@ -8,7 +8,7 @@ All published cases have an independent NGSolve proxy-field gate; the numeric
 anchor families additionally carry ELF `FLUM`-derived and NGSolve invariant
 checks.
 The machine-readable contract is `VALIDATED_MANIFEST.json`; MCP clients can
-summarize it through `elf_sample_decks_validation()`.
+summarize it through `elf_inspect (validation)`.
 `PUBLICATION_BATCHES.json` records deterministic 100-case publication
 checkpoints for the validated baseline.
 
@@ -43,7 +43,7 @@ Publication cadence:
   100-case checkpoint would be 1400 cases
 
 The decks are intended as public examples that users can inspect, copy, and run
-with their own ELF/MAGIC installation. `elf_product_run` can execute a work copy
+with their own ELF/MAGIC installation. `elf_run_case` can execute a work copy
 through the installed DLL; the MCP package does not bundle DLLs or solver
 results.
 
@@ -63,45 +63,45 @@ Quality labels used by the MCP tools:
 
 Representative routing:
 
-- `elf_sample_decks_representatives()` returns a curated first-stop tour across
+- `elf_inspect (validation)` returns a curated first-stop tour across
   motors, non-motor applications, and numeric validation anchors.
-- `elf_sample_decks_route(goal)` uses these representative decks where possible
+- `elf_inspect (route)` uses these representative decks where possible
   before falling back to the first cases in a matching family.
-- `elf_sample_decks_quality(label="gold")` is the recommended way to find the
+- `elf_inspect (validation)` is the recommended way to find the
   strongest public numeric-invariant families before making validation claims.
   It also reports publication gates for `.mai/.meg` pairing, manifest and
   100-case checkpoint coverage, public-boundary hygiene, solver-output
   exclusion, `application/motor` hierarchy, and representative-path resolution.
-- `elf_sample_decks_physics(quantity="force")` maps decks to physical
+- `elf_inspect (validation)` maps decks to physical
   quantities before an agent chooses examples. The public map covers FLUM-based
   flux linkage, inductance/co-energy, force/torque-gradient, AC-loss,
   magnetic-circuit, permanent-magnet, transformer-coupling, WPT, MRI,
   actuator, and accelerator quantities without bundling solver outputs.
-- `elf_sample_decks_validation_matrix(quantity="transformer")` joins physical
+- `elf_inspect (validation)` joins physical
   quantity, public observable, quality label, validation methods,
   representative `.mai` decks, and next MCP calls so agents can answer prompts
   without guessing which quantity to evaluate.
-- `elf_sample_decks_observable_contracts()` audits the 410-case public
+- `elf_inspect (validation)` audits the 410-case public
   observable-contract upgrade and reports required deck markers for each
   enhanced family.
-- `elf_sample_decks_cross_validation()` audits the validation contract across
+- `elf_inspect (validation)` audits the validation contract across
   all 1360 cases. It requires every family to have an independent NGSolve
   cross-check, reports that no family is missing one, and separates stronger
   `gold_numeric_invariant` families from enhanced `silver_observable_contract`
   and broader `silver_proxy_energy` proxy-check families.
-- `elf_sample_decks_duplicates()` audits apparent duplicates before deletion:
+- `elf_inspect (validation)` audits apparent duplicates before deletion:
   exact `.mai` + `.meg` pair duplicates are deletion candidates, while `.mai`
   or `.meg` reuse is treated as intentional design-space coverage that MCP
   clients should collapse or summarize in concise views.
-- `elf_local_simulation_handoff(goal)` converts a natural-language simulation
+- `elf_inspect (route)(goal)` converts a natural-language simulation
   goal into a public-safe local-runner contract: deck family, physical
   quantities, runner inputs, parser outputs, and motor design-loop steps. Use
-  `elf_product_detect`, `elf_product_case_check`, and `elf_product_run` for the
+  `elf_detect`, `elf_check_case`, and `elf_run_case` for the
   guarded local Python/ctypes execution sequence; solver outputs are not bundled.
-- `elf_mcp_readiness()` aggregates the public quality gates, cross-validation
+- `elf_inspect (validation)()` aggregates the public quality gates, cross-validation
   gates, duplicate audit, local-runner handoff boundary, and high-value route
   checks into a release-readiness report before tag push.
-- `elf_motor_readiness()` audits the motor subset specifically: 452 cases
+- `elf_inspect (validation)()` audits the motor subset specifically: 452 cases
   across 37 public motor families, current quality-label coverage, validation
   depth gaps, and radia-motor/radia-ngsolve strengthening targets such as
   back-EMF, cogging torque, Ld/Lq, MTPA, slip loss, and reluctance torque.

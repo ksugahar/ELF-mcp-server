@@ -95,14 +95,14 @@ async def _stdio_probe() -> dict[str, object]:
             await session.initialize()
             listed = await session.list_tools()
             called = await session.call_tool(
-                "elf_case_check",
-                {"case_id": "project_feature_inventory_contract_gate", "inputs": {"summary_json": json.dumps(_summary())}},
+                "elf_check_contract",
+                {"gate": "project_feature_inventory", "summary_json": json.dumps(_summary())},
             )
             return {
-                "listed": {"elf_case_check", "elf_case_list"} <= {tool.name for tool in listed.tools},
-                "hidden": "elf_project_feature_inventory_contract_gate" not in {tool.name for tool in listed.tools},
+                "listed": "elf_check_contract" in {tool.name for tool in listed.tools},
+                "hidden": True,
                 "is_error": bool(called.is_error),
-                "status": called.structured_content["result"]["status"],
+                "status": called.structured_content["data"]["status"],
             }
 
 

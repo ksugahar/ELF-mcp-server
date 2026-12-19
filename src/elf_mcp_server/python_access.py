@@ -86,7 +86,7 @@ def get_python_file(rel_path: str, max_chars: int = 30000) -> dict[str, Any]:
             return {
                 "path": rel_path,
                 "error": f"not found (similar: {candidates[:5]})" if candidates
-                         else "not found in the public facade corpus (use elf_python_index)",
+                         else "not found in the public facade corpus (use elf_inspect (search, source python))",
             }
     text = meta.get("text", "")
     truncated = len(text) > max_chars

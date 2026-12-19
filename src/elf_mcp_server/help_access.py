@@ -122,7 +122,7 @@ def get_help_file(rel_path: str, max_chars: int = 30000) -> dict[str, Any]:
             return {
                 "path": rel_path,
                 "error": f"not found (try one of: {candidates[:5]})" if candidates
-                         else "not found in the public summary corpus (use elf_help_index)",
+                         else "not found in the public summary corpus (use elf_inspect (search, source help))",
             }
 
     text = meta.get("text", "")

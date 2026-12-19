@@ -1,9 +1,7 @@
 import json
 
 from elf_mcp_server.demagnetization_run_contract import demagnetization_run_contract_gate
-from elf_mcp_server.server import elf_demagnetization_run_contract_gate
-
-
+from _gate_tool import elf_demagnetization_run_contract_gate
 def _summary():
     case = {
         "case_id": "history-a",

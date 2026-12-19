@@ -172,7 +172,7 @@ def apply_tool_contract(
         if not getattr(low_level, "instructions", None):
             low_level.instructions = (
                 f"Use {server_name} for public guidance and guarded user-local product execution. "
-                "Call detect and case_check before product_run; keep raw results local."
+                "Check a case before running it; keep raw results local."
             )
     installed = _install_client_info_capture(mcp, server_name, version)
     return {

@@ -154,7 +154,7 @@ def build_local_simulation_handoff(
         "public_boundary": (
             "This public MCP server selects decks, quantities, validation labels, "
             "and runner/parser contracts. It can execute an installed product "
-            "DLL through the guarded elf_product_* ctypes tools, but it does not "
+            "DLL through the guarded elf_run_case ctypes tools, but it does not "
             "bundle product binaries or return raw solver outputs."
         ),
         "selected_routes": selected_routes,
@@ -233,21 +233,19 @@ def build_local_simulation_handoff(
         },
         "motor_design_loop": [
             "Route the prompt with this handoff tool and choose the strongest matching public deck family.",
-            "Open representative `.mai` and `.meg` decks with `elf_sample_decks_get(...)`.",
+            "Open representative `.mai` and `.meg` decks with `elf_inspect (read, source samples)`.",
             "Choose the physical observable before editing parameters: FLUM for flux linkage, co-energy gradients for force/torque, MOMC/FREQ/OHM2 for AC or eddy-current behavior.",
-            "Call elf_product_detect(), then elf_product_case_check(...) on a work copy.",
-            "Call elf_product_run(..., confirm_product_execution=True) to execute the installed DLL through Python ctypes.",
+            "Call elf_detect(), then elf_check_case(...) on a work copy.",
+            "Call elf_run_case(..., confirm_product_execution=True) to execute the installed DLL through Python ctypes.",
             "Parse the runner output into the parser output contract.",
             "Compare trends against the public validation label and quantity focus; only then propose the next geometry/current/frequency/material mutation.",
         ],
         "recommended_public_calls": [
-            "elf_product_detect()",
-            "elf_product_case_check(case_directory='<local case directory>', case_name='<case>')",
-            f'elf_sample_decks_route("{goal}")',
-            'elf_sample_decks_validation_matrix(quantity="motor")',
-            'elf_sample_decks_cross_validation(family="motor")',
-            'elf_sample_decks_duplicates(family="motor")',
-            'elf_plan_workflow("motor flux linkage or torque sweep")',
+            "elf_detect()",
+            "elf_check_case(case_directory='<local case directory>', case_name='<case>')",
+            'elf_inspect (route)',
+            'elf_inspect (validation)',
+            'elf_inspect (route)',
         ],
     }
 
@@ -266,7 +264,7 @@ def format_local_simulation_handoff(handoff: dict[str, Any]) -> str:
         "## Recommended Deck Routes",
     ]
     if not handoff["selected_routes"]:
-        lines.append("- No route was selected. Try `elf_sample_decks_search(goal, ext=\"mai\")`.")
+        lines.append("- No route was selected. Try `elf_inspect (search, source samples)`.")
     for index, route in enumerate(handoff["selected_routes"], 1):
         quantities = ", ".join(f"`{item}`" for item in route["physical_quantities"]) or "not mapped"
         reps = ", ".join(f"`{path}`" for path in route["representative_decks"]) or "none"

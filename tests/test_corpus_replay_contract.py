@@ -2,9 +2,7 @@ import copy
 import json
 
 from elf_mcp_server.corpus_replay_contract import corpus_replay_contract_gate
-from elf_mcp_server.server import elf_product_corpus_replay_contract_gate
-
-
+from _gate_tool import elf_product_corpus_replay_contract_gate
 def _summary() -> dict:
     return {
         "schema": "cae-ai-lab.elf-magic-product-corpus-adjudication.v1",

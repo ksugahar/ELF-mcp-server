@@ -6,27 +6,19 @@ import zipfile
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from elf_mcp_server.handlers import (
-    _hidden_case_tools,
-    elf_catalog_page,
-    elf_overview,
-    elf_sample_decks_index,
-    elf_search,
-    mcp,
-    new_elf_analysis,
-)
-from elf_mcp_server.help_access import get_help_file, search_help
 from elf_mcp_server.guards import NonNegativeFloat, PositiveFloat
+from elf_mcp_server.help_access import get_help_file, search_help
 from elf_mcp_server.policy_lint import _content_digest, audit_wheel
 from elf_mcp_server.project_feature_inventory_contract import FEATURE_ROUTES
 from elf_mcp_server.sample_decks import build_mcp_readiness, search_sample_decks
+from elf_mcp_server.server import mcp
 from elf_mcp_server.tool_definitions import TOOL_CONTRACTS
 
 
 def test_runtime_surface_is_explicit_and_safely_annotated() -> None:
     tools = asyncio.run(mcp.list_tools())
-    assert {tool.name for tool in tools} == set(TOOL_CONTRACTS) - set(_hidden_case_tools)
-    assert set(_hidden_case_tools) and len(tools) == 67
+    assert {tool.name for tool in tools} == set(TOOL_CONTRACTS)
+    assert len(tools) == 7
     for tool in tools:
         contract = TOOL_CONTRACTS[tool.name]
         assert tool.title == contract.title
@@ -46,64 +38,36 @@ def test_runtime_surface_is_explicit_and_safely_annotated() -> None:
         assert tool.meta["elf.classification"] == expected_classification
 
 
-def test_canonical_tools_publish_bounds_and_semantic_output_schemas() -> None:
+def test_tools_publish_bounds_and_output_schemas() -> None:
     tools = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
-    search_schema = tools["elf_search"].output_schema
-    page_schema = tools["elf_catalog_page"].output_schema
-    assert search_schema["properties"]["schema_version"]["const"] == "elf.search.v1"
-    assert "hits" in search_schema["properties"]
-    assert tools["elf_search"].input_schema["properties"]["top_k"]["maximum"] == 100
-    assert page_schema["properties"]["limit"]["maximum"] == 200
-    product_schema = tools["elf_product_run"].input_schema["properties"]
-    assert product_schema["timeout_seconds"]["maximum"] == 86_400
-    assert product_schema["record_width"]["maximum"] == 32
-    assert product_schema["case_name"]["pattern"].startswith("^")
-
-    result = elf_search("electrostatic", source="help", top_k=3)
-    assert result.schema_version == "elf.search.v1"
-    assert result.total <= 3
-    page = elf_catalog_page(source="samples", offset=5, limit=3)
-    assert page.returned == 3
-    assert page.offset == 5
-    assert page.has_more is True
+    run_schema = tools["elf_run_case"].input_schema["properties"]
+    assert run_schema["timeout_seconds"]["maximum"] == 86_400
+    assert run_schema["record_width"]["maximum"] == 32
+    assert run_schema["case_name"]["pattern"].startswith("^")
+    assert "torque_sweep" in run_schema["workflow"]["enum"]
+    assert "case" in tools["elf_build_mesh"].input_schema["properties"]
+    contract_schema = tools["elf_check_contract"].output_schema
+    assert contract_schema is not None
 
 
-def test_resources_templates_and_prompt_are_first_class() -> None:
+def test_guide_resources_and_prompt_are_first_class() -> None:
     resources = asyncio.run(mcp.list_resources())
     templates = asyncio.run(mcp.list_resource_templates())
     prompts = asyncio.run(mcp.list_prompts())
-    assert {str(resource.uri) for resource in resources} == {
-        "elf://guides/overview",
-        "elf://guides/public-boundary",
-        "elf://guides/topics",
-        "elf://corpus/help",
-        "elf://corpus/python",
-    }
-    assert [template.uri_template for template in templates] == ["elf://topics/{topic}"]
-    assert [(prompt.name, prompt.title) for prompt in prompts] == [
-        ("new_elf_analysis", "New ELF Analysis")
-    ]
-    content = asyncio.run(mcp.read_resource("elf://guides/overview"))
-    assert "Python/ctypes bridge" in content[0].content
-    topic_index = asyncio.run(mcp.read_resource("elf://guides/topics"))[0].content
-    topic_entries = [line.split(" — ", 2) for line in topic_index.splitlines()
-                     if line.startswith("- ")]
-    assert topic_entries
-    assert all(len(entry) == 3 and entry[2].strip() for entry in topic_entries)
-    assert (
-        "`iemesh` — `elf://topics/iemesh` — Compile mesh scripts" in topic_index
-    )
-    assert "local_definitions" not in topic_index
-    topic = asyncio.run(mcp.read_resource("elf://topics/meg_export"))[0].content
+    assert {str(resource.uri) for resource in resources} == {"elf://guide"}
+    assert [template.uri_template for template in templates] == ["elf://guide/{section}"]
+    assert [prompt.name for prompt in prompts] == ["new_elf_analysis"]
+    guide = asyncio.run(mcp.read_resource("elf://guide"))[0].content
+    assert "elf_detect" in guide and "case_description" in guide
+    section = asyncio.run(mcp.read_resource("elf://guide/case_description"))[0].content
+    assert "elf.case-ir.v0" in section
+    topic = asyncio.run(mcp.read_resource("elf://guide/meg_export"))[0].content
     assert "Default route in this repository: IEmesh" in topic
     prompt = asyncio.run(
-        mcp.get_prompt(
-            "new_elf_analysis", {"geometry": "parallel-plate capacitor", "solver": "ELFIN"}
-        )
+        mcp.get_prompt("new_elf_analysis", {"geometry": "parallel-plate capacitor", "solver": "ELFIN"})
     )
     text = prompt.messages[0].content.text
-    assert "electrostatic" in text
-    assert "dielectric" in text
+    assert "ELFIN" in text and "dielectric" in text
 
 
 def test_numeric_and_output_bounds_reject_bypass_values() -> None:
@@ -119,23 +83,11 @@ def test_numeric_and_output_bounds_reject_bypass_values() -> None:
         TypeAdapter(NonNegativeFloat).validate_python(float("nan"))
 
 
-
-
-def test_legacy_deck_index_is_paginated_and_readiness_is_cached() -> None:
-    text = elf_sample_decks_index(limit=7)
-    assert text.startswith("# 7 of ")
-    assert len(text.splitlines()) == 8
+def test_readiness_is_cached_and_solver_routing_keeps_electrostatics_distinct() -> None:
     assert build_mcp_readiness.cache_parameters() == {"maxsize": 1, "typed": False}
-    overview = elf_overview()
-    assert overview["n_resources"] == 5
-    assert overview["n_resource_templates"] == 1
-
-
-def test_solver_routing_keeps_electrostatics_distinct() -> None:
     assert FEATURE_ROUTES["stationary_eddy_current_and_shielding"] == ("magic",)
     assert FEATURE_ROUTES["moving_conductor_and_rotation"] == ("magic",)
     assert FEATURE_ROUTES["electrostatic_and_dielectric_fields"] == ("elfin",)
-    assert "electrostatic" in new_elf_analysis("capacitor", "ELFIN")
 
 
 def test_wheel_audit_rejects_product_dump_even_when_named_json(tmp_path) -> None:
@@ -158,18 +110,16 @@ def test_wheel_audit_does_not_flag_its_own_marker_dictionary(tmp_path) -> None:
     wheel = tmp_path / "safe.whl"
     required = (
         "runtime.py",
-        "handlers.py",
-        "handlers_core.py",
-        "handlers_knowledge.py",
-        "handlers_motor.py",
-        "handlers_gates.py",
-        "handlers_reference.py",
+        "tools.py",
+        "guide.py",
+        "gates.py",
         "selftest.py",
         "tool_definitions.py",
-        "mcp_resources.py",
         "models.py",
         "product_runner.py",
         "_product_worker.py",
+        "case_ir.py",
+        "case_writers.py",
     )
     with zipfile.ZipFile(wheel, "w") as archive:
         archive.writestr("elf_mcp_server/THIRD_PARTY_NOTICES.md", "public notice")
