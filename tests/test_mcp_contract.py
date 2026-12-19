@@ -36,4 +36,4 @@ def test_elf_tools_expose_explicit_runtime_contract() -> None:
 
 def test_mcp_sdk_dependency_stays_on_the_supported_v2_api() -> None:
     pyproject = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"mcp>=2.0,<3"' in pyproject
+    assert '"mcp>=2.4.0,<3"' in pyproject
