@@ -148,10 +148,10 @@ def apply_tool_contract(
         contract = contracts[name]
         tool.title = contract.title
         tool.annotations = ToolAnnotations(
-            readOnlyHint=contract.read_only,
-            destructiveHint=contract.destructive,
-            idempotentHint=contract.idempotent,
-            openWorldHint=contract.open_world,
+            read_only_hint=contract.read_only,
+            destructive_hint=contract.destructive,
+            idempotent_hint=contract.idempotent,
+            open_world_hint=contract.open_world,
         )
         meta = dict(getattr(tool, "meta", None) or {})
         meta["elf.contract"] = SCHEMA
