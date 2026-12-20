@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
+from .product_defs import check_cards, input_catalog, lookup_message
 from . import __version__
 from . import meg_writer as mw
 from .examples_access import get_example, search_examples
@@ -103,8 +104,13 @@ def _answer(query: dict[str, Any]) -> Any:
         return suggest_mei_mai_example(_required(query, "goal"))
     if kind == "validation":
         return get_family_validation(_required(query, "family"))
+    if kind == "message":
+        code = bounded_int(query.get("code"), name="code", minimum=0, maximum=99_999)
+        return lookup_message(code, str(query.get("source", "solver")), str(query.get("product_home", "")))
+    if kind == "cards":
+        return input_catalog(str(query.get("product_home", "")))
     raise ValueError(
-        f"unknown kind {kind!r}; use guide, search, read, route, mesh_route, starter, or validation"
+        f"unknown kind {kind!r}; use guide, search, read, route, mesh_route, starter, validation, message or cards"
     )
 
 
@@ -129,6 +135,9 @@ def elf_inspect(queries: list[dict[str, Any]]) -> dict:
       mesh_route {"goal", "dimension": 2d|3d|auto}  -> how to build the .meg
       starter    {"goal"}  -> starter .mei/.mai templates (edit before running)
       validation {"family"} -> validation level of a sample-deck family
+      message    {"code", "source": solver|mesh} -> text of an ELF-W/ELF-Q or mesher message
+      cards      {} -> cards per SOL block, part types, element types (installed MaiEdit3.def)
+    message and cards read the definition files of the local installation; nothing is bundled.
     One failing query does not stop the others.
     """
     if not queries or len(queries) > MAX_QUERIES:
@@ -159,7 +168,8 @@ def elf_check_case(
     Give a local case (case_directory + case_name), a public sample_deck path,
     or mai_text. A local case is checked for its .mai/.meg pair and planned
     stages; the .mai is linted against requested_observables, and the permanent
-    magnet demagnetization step contract is checked when the deck uses it.
+    magnet demagnetization step contract is checked when the deck uses it. With a local
+    installation, every card is also checked against the cards its SOL block accepts.
     """
     report: dict[str, Any] = {}
     text = mai_text
@@ -182,6 +192,10 @@ def elf_check_case(
         raise ValueError("give case_directory and case_name, sample_deck, or mai_text")
     if text:
         report["deck_lint"] = lint_mai_text(text, requested_observables or ())
+        try:
+            report["card_check"] = check_cards(text, solver, product_home)
+        except ValueError as exc:
+            report["card_check"] = {"status": "skipped", "reason": str(exc)}
         if any(word in text.upper() for word in ("HBRM", "HBCN")):
             report["demagnetization_steps"] = lint_pm_demag_step_contract(text)
     return report
