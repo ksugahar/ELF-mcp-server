@@ -27,7 +27,9 @@ _SHAPES = {
     },
     "closed_cylinder_surface": {"radius", "half_height", "divisions"},
 }
-_MAGNET_DIRECTIONS = {"radial_out": 2, "radial_in": -2}
+# TE(WLR,SW) aligns magnets radially from an axis: 1 X, 2 Y, 3 Z, 4 origin; minus = toward it.
+# A rotor turning about Z needs 3 / -3 (2 aligns from the Y axis and leaves part of a sector axial).
+_MAGNET_DIRECTIONS = {"radial_out": 3, "radial_in": -3}
 _PHASES = ("A", "B", "C")
 _TOP = {"schema", "title", "length_unit_m", "materials", "parts", "motion", "excitation", "analysis", "provenance"}
 _PART = {"name", "role", "material", "shape", "pattern", "magnet_direction", "phase", "turns"}

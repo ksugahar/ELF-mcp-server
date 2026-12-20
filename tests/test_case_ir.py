@@ -31,7 +31,7 @@ def test_mei_has_the_expected_commands(case) -> None:
     mei = build_case_files(case).mei.splitlines()
     assert mei[:2] == ["MODEL MAGIC T", "GSC 0.001"]
     assert "AA(CYLSOL,15,30,3,24,3)" in mei
-    assert "TE(WLR,2)" in mei and "TE(WLR,-2)" in mei
+    assert "TE(WLR,3)" in mei and "TE(WLR,-3)" in mei and "TE(WLR,2)" not in mei
     assert "ME(CPC,30,11)" in mei and "ME(CPC,90,3)" in mei
     assert "AA(SQRING,30.4,7.5,5,1.8,1,1)" in mei
     space = mei.index("SPACE")
