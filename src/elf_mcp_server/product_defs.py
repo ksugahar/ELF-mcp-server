@@ -81,7 +81,7 @@ def lookup_message(code: int, source: str = "solver", product_home: str = "") ->
         "source": source,
         "file": path.name,
         "variants": [{"english": " ".join(v["en"]), "japanese": "".join(v["ja"])} for v in variants],
-        "placeholders": {"%": "element or part id", "&": "material id (MID)"},
+        "placeholders": {"%": "a number the product fills in (element id, part id or word position)", "&": "material id (MID)"},
     }
 
 
