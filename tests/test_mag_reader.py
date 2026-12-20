@@ -50,3 +50,30 @@ def test_result_path_reads_mag_under_the_run_root(tmp_path, monkeypatch) -> None
     assert result["status"] == "PASS"
     assert result["mag_results"][0]["source_file"] == "case.mag"
     assert "BOOK" not in str(result["mag_results"][0]["steps"])
+
+
+FORT = """UNIT    M3ET   N/M**2  1.0000000000000
+UNIT    M1ES   M**2    1.0000000000000
+*SOL    FORT
+TIME           0          0.000000000000E+00  1.000000000000E+00
+MCM3T          1       0       9       1       3       2
+M3ETG          1       0       9       0  1.0E+00  0.0E+00  0.0E+00
+M3ET           1       0       9       0  0.0E+00  2.0E+00  0.0E+00
+M1ES           1       0       9       0  5.0E-01
+*SOL    FORT
+TIME           0          0.000000000000E+00  1.000000000000E+00
+M3ETG          1       0      10       0  0.0E+00  1.0E+00  0.0E+00
+M3ET           1       0      10       0  3.0E+00  0.0E+00  0.0E+00
+M1ES           1       0      10       0  1.0E+00
+BOOK    END
+"""
+
+
+def test_stress_surface_force_and_torque() -> None:
+    summary = summarize_mag_lines(FORT.splitlines())
+    first = summary["steps"][0]["surface_integrals"]["9"]
+    assert first["force"] == [0.0, 1.0, 0.0] and first["torque"] == [0.0, 0.0, 1.0]
+    (total,) = summary["surface_totals"]
+    assert total["elements"] == 2
+    assert total["force"] == [3.0, 1.0, 0.0]
+    assert total["torque"] == [0.0, 0.0, -2.0]

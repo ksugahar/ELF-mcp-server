@@ -336,7 +336,8 @@ def elf_read_results(
 
     Give payload (JSON or key=value text), or run_path to a result file or
     directory. A .mag file is summarized per solution step, quantity and material
-    (unit, count, extrema; sums for forces, currents and flux). Reading from disk is off
+    (unit, count, extrema; sums for forces, currents and flux); stress-surface (FORT)
+    blocks are integrated into force and torque about the origin. Reading from disk is off
     unless ELF_MCP_RUN_ROOT names a result
     directory before the server starts; paths outside it are rejected.
     """
