@@ -2321,9 +2321,10 @@ ELFIN does not have `GET_FORT`, `GET_FLUM`, or `GET_EMFM`.
   namespace (magtypes.py imports numpy at module level).
 - **A completed run is not a result**: the guarded `elf_run_case` workflows
   `mome` and `mome_fiel` stop after the moment solution and `GET_FIEL`. The
-  `SOL FIXA` / `FLUM` block of a sample deck is not executed, so no flux
-  linkage, inductance, force or torque is produced even when the worker
-  reports exit 0 and `ok: true`. Read the output file and name the quantity
+  `SOL FIXA` / `FLUM` block of a sample deck is not executed, so those two
+  workflows produce no flux linkage, inductance, force or torque even when the
+  worker reports exit 0 and `ok: true`; `torque_sweep` returns torque and, with
+  `sweep.flux_linkage`, flux linkage per coil (and `e = -dPsi/dt` with `speed_rpm`). Read the output file and name the quantity
   actually returned. A run with `DOF = 0` or no output table is a
   pipeline-only run; report the missing quantity and mark the sample's own
   validation laws as not exercised.
@@ -2646,10 +2647,11 @@ Report flux-linkage amplitude and phase, phase EMF peak and RMS, and
 harmonics with the same normalization. Refine the angle step and air-gap
 mesh separately before drawing a conclusion.
 
-For ELF/MAGIC, verify the applicable workflow for signed phase linkage.
-SOL FIXA / FLUM is documented, but the guarded MCP product runner exposes
-mome and mome_fiel. Check the actual available outputs and record an
-unsupported extraction if phase linkage is unavailable through that route.
+For ELF/MAGIC, run `elf_run_case(workflow="torque_sweep")` with
+`sweep.flux_linkage=[{"mid": <phase coil>}, ...]` and `sweep.speed_rpm`: it
+reads GET_FLUM per coil at every angle (source_mid 0 = all sources) and adds
+`e = -dPsi/dt` by central differences. Check the sign with a one-coil test and
+the angle step against a finer sweep before quoting harmonics.
 
 ## Independent waveform check
 

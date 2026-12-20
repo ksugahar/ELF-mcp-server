@@ -334,6 +334,10 @@ def elf_run_case(
     currents [{mid, amp, pole_pairs, phase_deg, offset_deg}] giving each coil
     current amp*cos(pole_pairs*angle - phase_deg - offset_deg). Torque is in the
     units of the case; the table is also written to <case_name>.torque.csv.
+    Optional flux_linkage [{mid, nb3=4, source_mid=0}] reads each coil's flux linkage
+    (GET_FLUM; source_mid 0 = all sources, otherwise only that coil's contribution)
+    at every angle; with speed_rpm the induced voltage e = -dPsi/dt is added
+    (central differences over the swept angles, so use a fine, ordered sweep).
     """
     return run_product_case(
         case_directory, case_name, solver=solver, workflow=workflow, record_width=record_width,

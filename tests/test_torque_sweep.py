@@ -73,3 +73,47 @@ def test_detect_lists_every_runnable_workflow() -> None:
 
     assert discover_product()["supported_workflows"] == list(WORKFLOWS)
     assert "torque_sweep" in WORKFLOWS
+
+
+def test_flux_linkage_entries_are_validated() -> None:
+    request = runner._sweep_request({**SWEEP, "flux_linkage": [{"mid": 5}, {"mid": 6, "nb3": 8, "source_mid": 5}]})
+    checked = worker._validate_sweep(request)
+    assert checked["flux_linkage"] == [{"mid": 5, "nb3": 4, "source_mid": 0}, {"mid": 6, "nb3": 8, "source_mid": 5}]
+    for broken in ([{"mid": 0}], [{"mid": 5, "nb3": 0}], [{"mid": 5, "source_mid": -1}], [{"mid": 5}] * 17, "5"):
+        with pytest.raises(ValueError):
+            worker._validate_sweep({**request, "flux_linkage": broken})
+
+
+def test_speed_needs_flux_linkage_and_is_not_sent_to_the_worker(tmp_path) -> None:
+    (tmp_path / "c.mai").write_text("USE MAGIC 3.50\n", encoding="utf-8")
+    (tmp_path / "c.meg").write_text("x\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="add flux_linkage"):
+        runner.run_product_case(str(tmp_path), "c", workflow="torque_sweep", sweep={**SWEEP, "speed_rpm": 1000})
+    with pytest.raises(ValueError, match="speed_rpm"):
+        runner.run_product_case(str(tmp_path), "c", workflow="torque_sweep",
+                                sweep={**SWEEP, "flux_linkage": [{"mid": 5}], "speed_rpm": 0})
+    assert "speed_rpm" not in runner._sweep_request({**SWEEP, "speed_rpm": 1000})
+    plan = runner.run_product_case(str(tmp_path), "c", workflow="torque_sweep", sweep={**SWEEP, "flux_linkage": [{"mid": 5}]})
+    assert plan["planned_ctypes_calls"][plan["planned_ctypes_calls"].index("GET_FORT") + 1] == "GET_FLUM"
+
+
+def test_induced_voltage_is_minus_dpsi_dt(tmp_path) -> None:
+    import math
+
+    angles = [0.0, 1.0, 2.0, 3.0]
+    psi = [math.cos(math.radians(4 * a)) for a in angles]
+    result = {
+        "angles_deg": angles, "torque": [0.0] * 4, "force": [[0.0, 0.0, 0.0]] * 4, "torque_component": "z",
+        "flux_linkage": {"entries": [{"mid": 5, "nb3": 4, "source_mid": 0}], "values": [[p] for p in psi]},
+    }
+    columns = runner._flux_columns(result, 600.0)
+    omega = 600.0 * 2 * math.pi / 60
+    expected = -omega * (psi[2] - psi[0]) / math.radians(2.0)
+    assert columns["psi_mid5"] == psi
+    assert columns["emf_mid5"][1] == pytest.approx(expected)
+    assert runner._flux_columns(result, None) == {"psi_mid5": psi}
+    path = tmp_path / "t.csv"
+    runner._write_sweep_csv(path, result, columns)
+    header, first = path.read_text(encoding="utf-8").splitlines()[:2]
+    assert header == "angle_deg,Tz,Fx,Fy,Fz,psi_mid5,emf_mid5"
+    assert len(first.split(",")) == 7

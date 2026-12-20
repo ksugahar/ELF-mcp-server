@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -357,7 +358,7 @@ def _sweep_request(sweep: dict[str, Any] | None) -> dict[str, Any]:
             "workflow torque_sweep needs sweep={rotor_mids, stress_mids, angles_deg | {start_deg, stop_deg, step_deg}, "
             "currents (optional)}"
         )
-    request = {key: value for key, value in sweep.items() if key != "angles_deg"}
+    request = {key: value for key, value in sweep.items() if key not in {"angles_deg", "speed_rpm"}}
     angles = sweep.get("angles_deg")
     if isinstance(angles, dict):
         try:
@@ -374,11 +375,40 @@ def _sweep_request(sweep: dict[str, Any] | None) -> dict[str, Any]:
     return request
 
 
-def _write_sweep_csv(path: Path, result: dict[str, Any]) -> None:
+def _flux_columns(result: dict[str, Any], speed_rpm: float | None) -> dict[str, list[float]]:
+    """Flux linkage per coil, and the induced voltage e = -dPsi/dt when a speed is given.
+
+    dPsi/dtheta uses central differences (one-sided at the ends) on the swept angles, so the
+    angles must be distinct and ordered; dtheta/dt = speed_rpm * 2 pi / 60 rad/s.
+    """
+    block = result.get("flux_linkage")
+    if not block:
+        return {}
+    columns: dict[str, list[float]] = {}
+    angles = [math.radians(a) for a in result["angles_deg"]]
+    omega = None if speed_rpm is None else speed_rpm * 2.0 * math.pi / 60.0
+    for index, entry in enumerate(block["entries"]):
+        label = f"mid{entry['mid']}" + (f"_from{entry['source_mid']}" if entry["source_mid"] else "")
+        psi = [row[index] for row in block["values"]]
+        columns[f"psi_{label}"] = psi
+        if omega is not None and len(psi) >= 2:
+            emf = []
+            for k in range(len(psi)):
+                lo, hi = max(k - 1, 0), min(k + 1, len(psi) - 1)
+                dtheta = angles[hi] - angles[lo]
+                if dtheta == 0:
+                    raise ValueError("induced voltage needs distinct swept angles")
+                emf.append(-omega * (psi[hi] - psi[lo]) / dtheta)
+            columns[f"emf_{label}"] = emf
+    return columns
+
+
+def _write_sweep_csv(path: Path, result: dict[str, Any], extra: dict[str, list[float]]) -> None:
     component = result["torque_component"]
-    lines = [f"angle_deg,T{component},Fx,Fy,Fz"]
-    for angle, torque, force in zip(result["angles_deg"], result["torque"], result["force"]):
-        lines.append(f"{angle:.6f},{torque:.9e},{force[0]:.9e},{force[1]:.9e},{force[2]:.9e}")
+    lines = [",".join([f"angle_deg,T{component},Fx,Fy,Fz", *extra])]
+    for k, (angle, torque, force) in enumerate(zip(result["angles_deg"], result["torque"], result["force"])):
+        cells = [f"{angle:.6f}", f"{torque:.9e}", *(f"{f:.9e}" for f in force), *(f"{v[k]:.9e}" for v in extra.values())]
+        lines.append(",".join(cells))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -424,6 +454,14 @@ def run_product_case(
             raise ValueError(f"{name} must be an integer between {low} and {high}")
 
     sweep_request = _sweep_request(sweep) if str(workflow).strip().lower() == "torque_sweep" else None
+    speed_rpm = None
+    if sweep_request is not None and isinstance(sweep, dict) and sweep.get("speed_rpm") is not None:
+        speed = sweep["speed_rpm"]
+        if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not math.isfinite(speed) or not 0 < abs(speed) <= 1e6:
+            raise ValueError("speed_rpm must be a non-zero finite number with |value| <= 1e6")
+        if not sweep_request.get("flux_linkage"):
+            raise ValueError("speed_rpm gives the induced voltage of flux_linkage coils; add flux_linkage")
+        speed_rpm = float(speed)
     check = check_product_case(
         case_directory,
         case_name,
@@ -433,6 +471,9 @@ def run_product_case(
         include_paths=include_paths,
         collect_input_errors=True,
     )
+    if sweep_request and sweep_request.get("flux_linkage") and "GET_FORT" in check["planned_ctypes_calls"]:
+        calls = check["planned_ctypes_calls"]
+        calls.insert(calls.index("GET_FORT") + 1, "GET_FLUM")
     if not confirm_product_execution:
         return {
             **check,
@@ -492,8 +533,10 @@ def run_product_case(
         for suffix in (".mai", ".meg")
     }
     inputs_unchanged = input_before == input_after
+    flux_columns: dict[str, list[float]] = {}
     if sweep_result and not stage["timed_out"]:
-        _write_sweep_csv(directory / f"{case}.torque.csv", sweep_result)
+        flux_columns = _flux_columns(sweep_result, speed_rpm)
+        _write_sweep_csv(directory / f"{case}.torque.csv", sweep_result, flux_columns)
     fresh = _fresh_outputs(directory, case, before, include_paths=include_paths)
     worker_result = stage.get("worker_result") or {}
     ok = bool(
@@ -508,6 +551,13 @@ def run_product_case(
             "summary": _sweep_summary(sweep_result),
             "angles_deg": sweep_result["angles_deg"],
             "torque": sweep_result["torque"],
+            **({"flux_linkage": {k: v for k, v in flux_columns.items() if k.startswith("psi_")},
+                "induced_voltage": {k: v for k, v in flux_columns.items() if k.startswith("emf_")} or None,
+                "flux_unit": "Wb x turns in the units of the case (FLUM sums the coil's elements)",
+                "induced_voltage_note": (
+                    f"e = -dPsi/dt at {speed_rpm:g} rpm, central differences over the swept angles"
+                    if speed_rpm is not None else "give sweep.speed_rpm to get e = -dPsi/dt"
+                )} if flux_columns else {}),
             "table_file": f"{case}.torque.csv",
         }
         if ok and sweep_result

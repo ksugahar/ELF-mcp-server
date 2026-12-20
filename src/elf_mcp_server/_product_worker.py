@@ -74,7 +74,22 @@ def _validate_sweep(raw: Any) -> dict[str, Any]:
                 "offset_deg": _number(entry.get("offset_deg", 0.0), "offset_deg", 3600.0),
             }
         )
+    flux = []
+    raw_flux = raw.get("flux_linkage") or []
+    if not isinstance(raw_flux, list) or len(raw_flux) > 16:
+        raise ValueError("flux_linkage must be a list of at most 16 entries")
+    for entry in raw_flux:
+        if not isinstance(entry, dict):
+            raise ValueError("each flux_linkage entry must be an object")
+        nb3 = entry.get("nb3", 4)
+        source = entry.get("source_mid", 0)
+        if isinstance(nb3, bool) or not isinstance(nb3, int) or not 1 <= nb3 <= 32:
+            raise ValueError("nb3 must be an integer from 1 to 32")
+        if isinstance(source, bool) or not isinstance(source, int) or not 0 <= source <= 9999:
+            raise ValueError("source_mid must be 0 (all sources) or a material id")
+        flux.append({"mid": _int_list([entry.get("mid")], "flux_linkage.mid", 1)[0], "nb3": nb3, "source_mid": source})
     return {
+        "flux_linkage": flux,
         "rotor_mids": _int_list(raw.get("rotor_mids"), "rotor_mids", 8),
         "stress_mids": _int_list(raw.get("stress_mids"), "stress_mids", 16),
         "angles_deg": [_number(a, "angle", 3600.0) for a in angles_raw],
@@ -118,6 +133,7 @@ def _configure_sweep(dll: ctypes.CDLL) -> None:
         ("SET_MOV1", [int_p, dbl_p, dbl_p, dbl_p, dbl_p]),
         ("SET_AMP1", [int_p, dbl_p]),
         ("GET_FORT", [int_p] + [dbl_p] * 6),
+        ("GET_FLUM", [int_p, int_p, int_p, dbl_p]),
     ):
         function = getattr(dll, name)
         function.restype = None
@@ -130,6 +146,7 @@ def _run_sweep(dll: ctypes.CDLL, sweep: dict[str, Any], calls: list[str]) -> dic
     index = _TORQUE_INDEX[sweep["torque_component"]]
     zero = ctypes.c_double(0.0)
     angles, torque, force = [], [], []
+    flux: list[list[float]] = []
     for angle in sweep["angles_deg"]:
         for mid in sweep["rotor_mids"]:
             dll.SET_MOV1(ctypes.byref(ctypes.c_int(mid)), ctypes.byref(zero), ctypes.byref(zero),
@@ -144,11 +161,21 @@ def _run_sweep(dll: ctypes.CDLL, sweep: dict[str, Any], calls: list[str]) -> dic
             out = [ctypes.c_double(0.0) for _ in range(6)]
             dll.GET_FORT(ctypes.byref(ctypes.c_int(mid)), *[ctypes.byref(v) for v in out])
             total = [a + v.value for a, v in zip(total, out)]
+        row = []
+        for entry in sweep["flux_linkage"]:
+            value = ctypes.c_double(0.0)
+            dll.GET_FLUM(ctypes.byref(ctypes.c_int(entry["mid"])), ctypes.byref(ctypes.c_int(entry["nb3"])),
+                         ctypes.byref(ctypes.c_int(entry["source_mid"])), ctypes.byref(value))
+            row.append(value.value)
         angles.append(angle)
         torque.append(total[index])
         force.append(total[:3])
-    calls.extend(["SET_MOV1", "SET_AMP1", "SOL_MOME", "GET_FORT"])
-    return {"angles_deg": angles, "torque": torque, "force": force, "torque_component": sweep["torque_component"]}
+        flux.append(row)
+    calls.extend(["SET_MOV1", "SET_AMP1", "SOL_MOME", "GET_FORT"] + (["GET_FLUM"] if sweep["flux_linkage"] else []))
+    result = {"angles_deg": angles, "torque": torque, "force": force, "torque_component": sweep["torque_component"]}
+    if sweep["flux_linkage"]:
+        result["flux_linkage"] = {"entries": sweep["flux_linkage"], "values": flux}
+    return result
 
 
 def _best_effort_cleanup(dll: ctypes.CDLL, calls: list[str]) -> None:
