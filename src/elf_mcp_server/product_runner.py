@@ -142,6 +142,7 @@ def discover_product(product_home: str = "", *, include_paths: bool = False) -> 
             },
             "execution_mode": "isolated_python_ctypes_worker",
             "product_binaries_bundled": False,
+            "supported_workflows": list(WORKFLOWS),
         }
 
     solvers: dict[str, dict[str, Any]] = {}
