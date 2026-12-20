@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+
 import csv
 import json
 import os
 import re
 
+from .mag_reader import summarize_mag_file
 from .python_facade_base import (
     _infer_motor_type,
 )
@@ -375,7 +377,7 @@ def parse_run_result_payload(
     }
 
 
-RESULT_FILE_SUFFIXES = {".json", ".csv", ".txt", ".log", ".out", ".mah", ".maf"}
+RESULT_FILE_SUFFIXES = {".json", ".csv", ".txt", ".log", ".out", ".mah", ".maf", ".mag"}
 
 RESULT_TEXT_MAX_BYTES = 2_000_000
 
@@ -612,9 +614,15 @@ def parse_run_result_path(
     candidates = candidates[:limit]
 
     parsed_results: list[dict[str, Any]] = []
+    mag_results: list[dict[str, Any]] = []
     files_scanned: list[str] = []
     for candidate in candidates:
         files_scanned.append(candidate.name)
+        if candidate.suffix.lower() == ".mag":
+            summary = summarize_mag_file(candidate)
+            warnings.extend(f"{candidate.name}: {w}" for w in summary["warnings"])
+            mag_results.append(summary)
+            continue
         text, warning = _read_result_text(candidate)
         if warning:
             warnings.append(warning)
@@ -650,7 +658,7 @@ def parse_run_result_path(
         status = "FAIL"
     elif warnings or any(result["status"] == "WARN" for result in parsed_results):
         status = "WARN"
-    elif parsed_results:
+    elif parsed_results or any(m["steps"] for m in mag_results):
         status = "PASS"
     else:
         status = "WARN"
@@ -664,6 +672,7 @@ def parse_run_result_path(
         "files_scanned": files_scanned,
         "parsed_results": parsed_results,
         "combined_observables": combined_observables,
+        "mag_results": mag_results,
         "warnings": warnings,
         "validation_labels": [
             "local_result_files_scanned",

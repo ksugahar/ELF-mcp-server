@@ -45,7 +45,7 @@ errors, and an index of sections.
 | `elf_build_mesh` | Build `<case>.meg`: from a neutral case description (`case`), from IEmesh script text (`mei_text`), or from nodes and element blocks written directly. |
 | `elf_check_case` | Before a run, without executing anything: `.mai`/`.meg` pairing, planned stages, deck lint, demagnetization step contract. |
 | `elf_run_case` | Solve with the installed product in an isolated worker (explicit confirmation): `mome`, `mome_fiel`, or `torque_sweep`. |
-| `elf_read_results` | Normalized observables from a result payload or directory. |
+| `elf_read_results` | Normalized observables from a result payload or directory; `.mag` files are summarized per step, quantity and material. |
 | `elf_check_contract` | Check run-result metadata against a contract; with no gate it lists all of them. |
 
 The public sample decks are original ELF-runnable inputs: 1360 cases, 2720 input files (`.mai` and `.meg`), searched with `elf_inspect`.
