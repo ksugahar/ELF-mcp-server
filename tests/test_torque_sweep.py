@@ -66,3 +66,10 @@ def test_summary_and_table() -> None:
     assert summary["max"] == {"value": 3.0, "angle_deg": 1.0}
     assert summary["min"] == {"value": -1.0, "angle_deg": 2.0}
     assert summary["mean"] == pytest.approx(1.0)
+
+
+def test_detect_lists_every_runnable_workflow() -> None:
+    from elf_mcp_server.product_runner import WORKFLOWS, discover_product
+
+    assert discover_product()["supported_workflows"] == list(WORKFLOWS)
+    assert "torque_sweep" in WORKFLOWS

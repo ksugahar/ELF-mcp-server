@@ -33,6 +33,8 @@ _MAX_HASH_BYTES = 64 * 1024 * 1024
 _RUN_LOCK = threading.Lock()
 
 
+WORKFLOWS = ("mome", "mome_fiel", "torque_sweep")
+
 def _sha256(path: Path) -> str | None:
     if path.stat().st_size > _MAX_HASH_BYTES:
         return None
@@ -161,7 +163,7 @@ def discover_product(product_home: str = "", *, include_paths: bool = False) -> 
         "solvers": solvers,
         "execution_mode": "isolated_python_ctypes_worker",
         "product_binaries_bundled": False,
-        "supported_workflows": ["mome", "mome_fiel"],
+        "supported_workflows": list(WORKFLOWS),
         "safeguards": [
             "fixed DLL and function allow-list",
             "isolated Python worker process",
@@ -201,7 +203,7 @@ def check_product_case(
     """Validate a local DLL-backed case without loading or executing the DLL."""
     solver_name = _normalize_solver(solver)
     workflow_name = str(workflow).strip().lower()
-    if workflow_name not in {"mome", "mome_fiel", "torque_sweep"}:
+    if workflow_name not in WORKFLOWS:
         raise ValueError("workflow must be mome, mome_fiel or torque_sweep")
     case = _normalize_case_name(case_name)
     try:
