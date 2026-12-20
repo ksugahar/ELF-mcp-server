@@ -33,7 +33,7 @@
      "shape": {"kind": "closed_cylinder_surface", "radius": 21, "half_height": 20, "divisions": {"around": 48, "axial": 6, "caps_radial": 6}}}
   ],
   "motion": {"axis": "z", "origin": [0, 0, 0], "moving_parts": ["rotor_core", "magnet_n", "magnet_s"]},
-  "excitation": {"kind": "three_phase_synchronous", "amp_A": 50, "pole_pairs": 4, "phase_deg": 286, "sequence": 1},
+  "excitation": {"kind": "three_phase_synchronous", "amp_A": 50, "pole_pairs": 4, "phase_deg": 270, "sequence": 1},
   "analysis": {"kind": "torque_sweep", "angles_deg": {"start_deg": 0, "stop_deg": 180, "step_deg": 1}, "stress_part": "gap_surface", "component": "z"},
   "provenance": {"note": "Geometry and mesh divisions follow the ELF-mcp briefing demo motor; torque values were not compared with a reference solver."}
 }

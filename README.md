@@ -129,9 +129,9 @@ elf_run_case(
         "stress_mids": [7, 8, 9],         # MCM surface materials
         "angles_deg": {"start_deg": 0, "stop_deg": 180, "step_deg": 1},   # or an explicit list, max 2000
         "currents": [                     # optional: amp * cos(pole_pairs*angle - phase_deg - offset_deg)
-            {"mid": 5,  "amp": 50, "pole_pairs": 4, "phase_deg": 286, "offset_deg": 0},
-            {"mid": 10, "amp": 50, "pole_pairs": 4, "phase_deg": 286, "offset_deg": 120},
-            {"mid": 11, "amp": 50, "pole_pairs": 4, "phase_deg": 286, "offset_deg": -120},
+            {"mid": 5,  "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": 0},
+            {"mid": 10, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": 120},
+            {"mid": 11, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": -120},
         ],
     },
 )
