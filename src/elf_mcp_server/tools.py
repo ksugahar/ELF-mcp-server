@@ -108,7 +108,12 @@ def _answer(query: dict[str, Any]) -> Any:
         code = bounded_int(query.get("code"), name="code", minimum=0, maximum=99_999)
         return lookup_message(code, str(query.get("source", "solver")), str(query.get("product_home", "")))
     if kind == "cards":
-        return input_catalog(str(query.get("product_home", "")))
+        return input_catalog(
+            str(query.get("product_home", "")),
+            solver=str(query.get("solver", "")),
+            block=str(query.get("block", "")),
+            part_type=str(query.get("part_type", "")),
+        )
     raise ValueError(
         f"unknown kind {kind!r}; use guide, search, read, route, mesh_route, starter, validation, message or cards"
     )
@@ -136,7 +141,8 @@ def elf_inspect(queries: list[dict[str, Any]]) -> dict:
       starter    {"goal"}  -> starter .mei/.mai templates (edit before running)
       validation {"family"} -> validation level of a sample-deck family
       message    {"code", "source": solver|mesh} -> text of an ELF-W/ELF-Q or mesher message
-      cards      {} -> cards per SOL block, part types, element types (installed MaiEdit3.def)
+      cards      {} -> index of blocks and part types; {"solver", "block"} -> cards of one SOL
+                 block; {"part_type"} -> its property cards, element types, post blocks
     message and cards read the definition files of the local installation; nothing is bundled.
     One failing query does not stop the others.
     """

@@ -134,12 +134,59 @@ def _catalog(path_text: str, mtime_ns: int) -> dict[str, Any]:
     }
 
 
-def input_catalog(product_home: str = "") -> dict[str, Any]:
-    """The input-card catalog of the installed product (from ``MaiEdit3.def``)."""
+def _full_catalog(product_home: str = "") -> dict[str, Any]:
     path = _bin_dir(product_home) / "MaiEdit3.def"
     if not path.is_file():
         raise ValueError("MaiEdit3.def is not in the installation")
     return {"file": path.name, **_catalog(str(path), path.stat().st_mtime_ns)}
+
+
+def input_catalog(
+    product_home: str = "", *, solver: str = "", block: str = "", part_type: str = ""
+) -> dict[str, Any]:
+    """The input-card catalog of the installed product (from ``MaiEdit3.def``).
+
+    With no filter only an index is returned (solvers, block names, part types with labels).
+    ``block`` (with ``solver``, default MAGIC) returns the cards of one SOL block;
+    ``part_type`` (e.g. ``MCL``) returns its property groups with their cards, element types
+    and post-solution blocks.
+    """
+    full = _full_catalog(product_home)
+    if not (solver or block or part_type):
+        return {
+            "file": full["file"],
+            "blocks": {name: sorted(cards) for name, cards in full["blocks"].items()},
+            "part_types": {key: value["label"] for key, value in full["part_types"].items()},
+            "editor_defaults": full["editor_defaults"],
+            "next": 'filter with {"solver", "block"} or {"part_type"}',
+        }
+    result: dict[str, Any] = {"file": full["file"]}
+    if solver or block:
+        name = (solver or "MAGIC").upper()
+        blocks = full["blocks"].get(name)
+        if blocks is None:
+            raise ValueError(f"solver must be one of {sorted(full['blocks'])}")
+        if block:
+            key = block.upper()
+            if key not in blocks:
+                raise ValueError(f"{name} has no block {key}; blocks: {sorted(blocks)}")
+            result["blocks"] = {name: {key: blocks[key]}}
+        else:
+            result["blocks"] = {name: blocks}
+    if part_type:
+        key = part_type.upper()
+        info = full["part_types"].get(key)
+        if info is None:
+            raise ValueError(f"unknown part type {key}; part types: {sorted(full['part_types'])}")
+        groups = info["required_property_groups"] + info["optional_property_groups"]
+        result["part_type"] = {
+            "code": key,
+            **info,
+            "property_groups": {g: full["properties"][g] for g in groups if g in full["properties"]},
+            "element_types": full["part_elements"].get(key, []),
+            "post_blocks": full["part_post_blocks"].get(key, []),
+        }
+    return result
 
 
 
@@ -149,7 +196,7 @@ def check_cards(mai_text: str, solver: str = "MAGIC", product_home: str = "") ->
     A block starts with ``PRE`` or ``SOL <name>`` and ends with ``END``. Cards are the first word
     of an indented line. Blocks the catalog does not list are reported, not judged.
     """
-    catalog = input_catalog(product_home)
+    catalog = _full_catalog(product_home)
     blocks = catalog["blocks"].get(solver.upper(), {})
     problems: list[dict[str, Any]] = []
     unknown_blocks: list[str] = []

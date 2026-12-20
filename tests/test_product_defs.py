@@ -29,12 +29,20 @@ def home(tmp_path, monkeypatch):
     return str(tmp_path)
 
 
-def test_catalog_lists_blocks_and_part_types(home) -> None:
-    catalog = input_catalog(home)
-    assert catalog["blocks"]["MAGIC"]["MOMC"] == ["TIME", "FREQ"]
-    assert catalog["part_types"]["MCL"]["required_property_groups"] == ["M02"]
-    assert catalog["part_elements"]["MCL"] == ["MCL8T", "MCL6T"]
-    assert catalog["editor_defaults"]["CoilDivs"] == "8 4"
+def test_catalog_index_and_filters(home) -> None:
+    index = input_catalog(home)
+    assert index["blocks"]["MAGIC"] == ["MOMC", "MOME", "PRE"]
+    assert index["part_types"] == {"MCL": "Coil"}
+    assert index["editor_defaults"]["CoilDivs"] == "8 4"
+    assert input_catalog(home, block="momc")["blocks"] == {"MAGIC": {"MOMC": ["TIME", "FREQ"]}}
+    coil = input_catalog(home, part_type="mcl")["part_type"]
+    assert coil["required_property_groups"] == ["M02"]
+    assert coil["property_groups"]["M02"]["cards"] == ["COI1", "AMP1"]
+    assert coil["element_types"] == ["MCL8T", "MCL6T"]
+    with pytest.raises(ValueError, match="no block XYZ"):
+        input_catalog(home, block="XYZ")
+    with pytest.raises(ValueError, match="unknown part type"):
+        input_catalog(home, part_type="QQQ")
 
 
 def test_message_lookup_keeps_variants(home) -> None:
