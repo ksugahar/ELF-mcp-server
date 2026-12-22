@@ -2,7 +2,7 @@
 
 ELF_MCP_LAUNCHER is a JSON array: the command that queues another command. The run command is
 appended to it, and the launcher must start that command in the folder it was called from.
-"{cores}" in an element becomes the largest NCPU/BLAS value of the deck, "{case_name}" the case.
+"{cores}" in an element becomes the largest NCPU value of the deck, "{case_name}" the case.
 Without the variable, nothing here is used.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from .product_runner import _normalize_case_name, check_product_case, run_produc
 LAUNCHER_ENV = "ELF_MCP_LAUNCHER"
 _LAUNCH_TIMEOUT_S = 60
 _RUN_ID = re.compile(r"[0-9a-f]{12}")
-_CORES_CARD = re.compile(r"^\s+(?:NCPU|BLAS)\s+(\d+)", re.MULTILINE)
+_CORES_CARD = re.compile(r"^\s+NCPU\s+(\d+)", re.MULTILINE)
 
 
 def launcher_command() -> list[str] | None:
@@ -50,7 +50,7 @@ def _deck_cores(directory: Path, case: str) -> int:
     text = (directory / f"{case}.mai").read_bytes().decode("cp932", errors="replace")
     values = [int(v) for v in _CORES_CARD.findall(text)]
     if not values or min(values) < 1:
-        raise ValueError("the launcher reserves cores: give NCPU and BLAS >= 1 in the SOL block of the .mai")
+        raise ValueError("the launcher reserves cores: give NCPU >= 1 in the SOL block of the .mai")
     return max(values)
 
 

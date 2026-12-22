@@ -116,7 +116,7 @@ explicitly requested for local troubleshooting.
 
 On a shared machine the solves can go to a job queue instead of starting directly. Set
 `ELF_MCP_LAUNCHER` in the server environment to a JSON array: the command that queues another
-command. The run command is appended to it. `{cores}` becomes the largest `NCPU`/`BLAS` value of the
+command. The run command is appended to it. `{cores}` becomes the largest `NCPU` value of the
 `.mai`, `{case_name}` the case name:
 
 ```json

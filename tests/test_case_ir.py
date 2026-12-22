@@ -45,7 +45,7 @@ def test_mai_has_materials_coils_origin_and_one_step(case) -> None:
     assert "HBCU  2  -12000   0.0" in mai and "HBCU  2   0.0   12000" in mai
     assert "COI1  6  0   50   8   8   A" in mai
     assert "ORI1  1  0  0 0 0  3" in mai and "ORI1  3  0  0 0 0  3" in mai
-    assert "TIME  0  1.0  1.0" in mai and "NCPU  6" in mai
+    assert "TIME  0  1.0  1.0" in mai and "NCPU  6" in mai and "BLAS  8" in mai  # BLAS is the precision, not a core count
     with pytest.raises(ValueError):
         build_case_files(case, cores=9)
 

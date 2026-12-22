@@ -139,7 +139,7 @@ def build_case_files(case: dict[str, Any], *, cores: int = 4) -> CaseFiles:
 
     mei = "\n".join(["MODEL MAGIC T", f"GSC {scale}", *before_space, "SPACE", *after_space, "STOP"]) + "\n"
     mai = "\n".join(
-        ["USE  MAGIC  3.50", "", "PRE", *pre, "END", "", "SOL MOME", f"  NCPU  {cores}", f"  BLAS  {cores}",
+        ["USE  MAGIC  3.50", "", "PRE", *pre, "END", "", "SOL MOME", f"  NCPU  {cores}", "  BLAS  8",
          "  TIME  0  1.0  1.0", "  DMEG", "END"]
     ) + "\n"
 

@@ -21,7 +21,7 @@ def case(tmp_path: Path) -> dict:
     (home / "magh1600.dll").write_bytes(b"MZ-fake")
     directory = tmp_path / "case dir"
     directory.mkdir()
-    (directory / "C1.mai").write_text("USE  MAGIC  3.50\nSOL MOME\n  NCPU  2\n  BLAS  3\nEND\n", encoding="ascii")
+    (directory / "C1.mai").write_text("USE  MAGIC  3.50\nSOL MOME\n  NCPU  3\n  BLAS  8\nEND\n", encoding="ascii")
     (directory / "C1.meg").write_text("BOOK MEP 3.50\nEND\n", encoding="ascii")
     return {"case_directory": str(directory), "case_name": "C1", "workflow": "mome",
             "product_home": str(home.parent), "confirm_product_execution": True}
@@ -74,7 +74,7 @@ def test_confirmation_core_count_and_ids_are_checked(case, monkeypatch) -> None:
     with pytest.raises(ValueError, match="no run"):
         elf_run_case(case["case_directory"], "C1", run_id="0" * 12)
     (Path(case["case_directory"]) / "C1.mai").write_text("USE  MAGIC  3.50\nSOL MOME\nEND\n", encoding="ascii")
-    with pytest.raises(ValueError, match="NCPU and BLAS"):
+    with pytest.raises(ValueError, match="NCPU >= 1"):
         elf_run_case(**case)
 
 
