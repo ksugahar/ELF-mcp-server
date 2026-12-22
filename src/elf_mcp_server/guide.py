@@ -19,6 +19,8 @@ CORE = """\
 5. `elf_check_case` - before every run: input pairing and deck lint.
 6. `elf_run_case` - solve with the installed product (needs explicit confirmation);
    `workflow="torque_sweep"` solves once per rotor angle and returns the torque.
+   If the reply is `submitted`, the solve went to a job queue: keep the `run_id` and call again
+   with it until the status is no longer `pending`.
 7. `elf_read_results` - normalized observables; `elf_check_contract` - result consistency.
 
 Batch independent lookups in one `elf_inspect` call.

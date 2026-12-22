@@ -104,7 +104,7 @@ def _material_lines(material: dict[str, Any], mid: int) -> list[str]:
     return head + [f"  HBCU  {mid}  {_n(-coercive)}   0.0", f"  HBCU  {mid}   0.0   {_n(br_gauss)}"]
 
 
-def build_case_files(case: dict[str, Any], *, cores: int = 6) -> CaseFiles:
+def build_case_files(case: dict[str, Any], *, cores: int = 4) -> CaseFiles:
     """Return the ``.mei`` and ``.mai`` text, the material ids per part and the sweep request."""
     validate_case(case)
     if isinstance(cores, bool) or not isinstance(cores, int) or not 1 <= cores <= 8:
@@ -165,7 +165,7 @@ def build_case_files(case: dict[str, Any], *, cores: int = 6) -> CaseFiles:
     return CaseFiles(mei=mei, mai=mai, mids=mids, sweep=sweep)
 
 
-def write_case(case: dict[str, Any], directory: str | Path, case_name: str, *, cores: int = 6, product_home: str = "") -> dict[str, Any]:
+def write_case(case: dict[str, Any], directory: str | Path, case_name: str, *, cores: int = 4, product_home: str = "") -> dict[str, Any]:
     """Compile the mesh with IEmesh and write ``<case_name>.mai``; returns paths, ids, mesh summary and sweep."""
     from .python_client import ElfClient
 

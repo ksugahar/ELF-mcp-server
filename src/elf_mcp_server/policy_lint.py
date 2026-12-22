@@ -550,6 +550,7 @@ def audit_wheel(wheel: Path | str) -> list[str]:
             "elf_mcp_server/models.py",
             "elf_mcp_server/product_runner.py",
             "elf_mcp_server/_product_worker.py",
+            "elf_mcp_server/launched_run.py",
             "elf_mcp_server/case_ir.py",
             "elf_mcp_server/case_writers.py",
         }

@@ -21,6 +21,7 @@ from .guards import (
 )
 from .guide import guide_text, register_guide
 from .help_access import get_help_file, search_help
+from .launched_run import launcher_command, read_run, submit_run
 from .mcp_contract import apply_tool_contract, get_client_connection_state
 from .models import GateResponse
 from .product_runner import check_product_case, discover_product, run_product_case
@@ -223,7 +224,7 @@ def elf_build_mesh(
     overwrite: bool = False,
     product_home: OptionalProductHome = "",
     case: dict[str, Any] | None = None,
-    cores: int = 6,
+    cores: int = 4,
 ) -> dict:
     """Build <case_name>.meg: from a neutral case description, IEmesh script text, or nodes and blocks.
 
@@ -318,6 +319,7 @@ def elf_run_case(
     product_home: OptionalProductHome = "",
     include_paths: bool = False,
     sweep: dict | None = None,
+    run_id: str = "",
 ) -> dict:
     """Solve a local case with the installed product in an isolated worker.
 
@@ -337,14 +339,25 @@ def elf_run_case(
     Optional flux_linkage [{mid, nb3=4, source_mid=0}] reads each coil's flux linkage
     (GET_FLUM; source_mid 0 = all sources, otherwise only that coil's contribution)
     at every angle; with speed_rpm the induced voltage e = -dPsi/dt is added
-    (central differences over the swept angles, so use a fine, ordered sweep).
+    (central differences over the swept angles, so use a fine, ordered sweep;
+    the first and last angles are one-sided and less accurate).
+
+    Where the server is configured with a job queue (ELF_MCP_LAUNCHER), the reply is
+    status "submitted" with a run_id, and the solve runs later. Call again with the same
+    case_directory and case_name plus run_id: status "pending", or the finished reply.
     """
-    return run_product_case(
-        case_directory, case_name, solver=solver, workflow=workflow, record_width=record_width,
-        timeout_seconds=timeout_seconds, confirm_product_execution=confirm_product_execution,
+    if run_id:
+        return read_run(case_directory, case_name, run_id)
+    options = dict(
+        solver=solver, workflow=workflow, record_width=record_width, timeout_seconds=timeout_seconds,
+        confirm_product_execution=confirm_product_execution,
         include_native_diagnostics=include_native_diagnostics, product_home=product_home,
         include_paths=include_paths, sweep=sweep,
     )
+    launcher = launcher_command()
+    if launcher:
+        return submit_run(launcher, case_directory, case_name, options)
+    return run_product_case(case_directory, case_name, **options)
 
 
 @mcp.tool()

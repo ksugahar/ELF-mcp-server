@@ -112,6 +112,24 @@ contains status, timing, native call names, and fresh-file metadata only.
 Native console text is returned only when `include_native_diagnostics=True` is
 explicitly requested for local troubleshooting.
 
+### Runs through a job queue
+
+On a shared machine the solves can go to a job queue instead of starting directly. Set
+`ELF_MCP_LAUNCHER` in the server environment to a JSON array: the command that queues another
+command. The run command is appended to it. `{cores}` becomes the largest `NCPU`/`BLAS` value of the
+`.mai`, `{case_name}` the case name:
+
+```json
+["<queue program>", "submit", "--cores", "{cores}", "--name", "elf-{case_name}"]
+```
+
+The launcher must return after queueing and start the command in the folder it was called from.
+`elf_run_case` then answers `status: "submitted"` with a `run_id`. Call it again with the same
+`case_directory`, `case_name` and that `run_id` to get `pending` or the finished reply.
+`timeout_seconds` counts from the start of the solve, not from submission. A case can have one
+queued run at a time; if its job is cancelled, delete `<case>.run.pending.json`.
+The Python `ElfClient` always runs directly.
+
 ### Torque versus rotor angle
 
 `workflow="torque_sweep"` solves a MAGIC case once per angle and returns the torque from a

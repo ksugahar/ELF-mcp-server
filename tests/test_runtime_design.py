@@ -118,6 +118,7 @@ def test_wheel_audit_does_not_flag_its_own_marker_dictionary(tmp_path) -> None:
         "models.py",
         "product_runner.py",
         "_product_worker.py",
+        "launched_run.py",
         "case_ir.py",
         "case_writers.py",
     )
