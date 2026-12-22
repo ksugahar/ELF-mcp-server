@@ -54,6 +54,10 @@ Lengths are in `length_unit_m` (0.001 = mm), angles in degrees. Unknown keys are
   `name`, `role` (iron | magnet | coil | stress_surface), `material` (iron, magnet), `shape`,
   optional `pattern` {count, angle_deg} (rotational copy about z), `magnet_direction`
   (radial_out | radial_in), `phase` (A | B | C) and `turns` (coil).
+  Optional for a coil: `section_divisions` [n1, n2], default [8, 8], the subdivision of the coil section
+  in the field and flux integrals. It sets the cost of `flux_linkage`, often the slowest part of a sweep:
+  on the example motor [4, 4] read flux 3.4 times faster, with flux linkage within 0.8 % and torque
+  within 0.1 % of [8, 8]. Explore with [4, 4] and compute final values with [8, 8].
 - shapes: `cylinder` {radius, height, divisions[3]}; `sector` {r_inner, r_outer, angle_start_deg,
   angle_end_deg, height, divisions[3]}; `tooth_coil` {center_radius, angle_deg, inner_tangential,
   inner_axial, radial_thickness, band_thickness, corner, divisions[1]} (a closed ring around a tooth);

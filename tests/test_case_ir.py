@@ -50,6 +50,21 @@ def test_mai_has_materials_coils_origin_and_one_step(case) -> None:
         build_case_files(case, cores=9)
 
 
+def test_coil_section_divisions_are_selectable_per_coil(case) -> None:
+    coil = next(p for p in case["parts"] if p["name"] == "coil_c")
+    coil["section_divisions"] = [4, 2]
+    mai = build_case_files(case).mai
+    assert "COI1  8  0   50   4   2   A" in mai and "COI1  6  0   50   8   8   A" in mai
+    for bad in ([4], [0, 4], [4, 101], 4, [4.5, 4], [True, 4]):
+        coil["section_divisions"] = bad
+        with pytest.raises(CaseIRError, match="section_divisions"):
+            validate_case(case)
+    del coil["section_divisions"]
+    case["parts"][0]["section_divisions"] = [4, 4]
+    with pytest.raises(CaseIRError, match="only coils"):
+        validate_case(case)
+
+
 def test_sweep_request_follows_the_excitation(case) -> None:
     sweep = build_case_files(case).sweep
     assert sweep["rotor_mids"] == [1, 2, 3]

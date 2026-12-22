@@ -126,7 +126,8 @@ def build_case_files(case: dict[str, Any], *, cores: int = 4) -> CaseFiles:
         if role == "coil":
             # COI1 NB1 NB2 subdivide the coil section for the field integral: 8 8 and 1 1 gave torques
             # up to 0.75 % apart on the test motor, and 8 8 matched the hand-built reference.
-            pre += [f"  COI1  {ids[0]}  0   {part['turns']}   8   8   A", f"  AMP1  {ids[0]}  0   0.0", ""]
+            nb1, nb2 = part.get("section_divisions", (8, 8))
+            pre += [f"  COI1  {ids[0]}  0   {part['turns']}   {nb1}   {nb2}   A", f"  AMP1  {ids[0]}  0   0.0", ""]
         else:
             pre += _material_lines(case["materials"][part["material"]], ids[0]) + [""]
     motion = case.get("motion")

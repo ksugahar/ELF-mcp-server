@@ -32,7 +32,7 @@ _SHAPES = {
 _MAGNET_DIRECTIONS = {"radial_out": 3, "radial_in": -3}
 _PHASES = ("A", "B", "C")
 _TOP = {"schema", "title", "length_unit_m", "materials", "parts", "motion", "excitation", "analysis", "provenance"}
-_PART = {"name", "role", "material", "shape", "pattern", "magnet_direction", "phase", "turns"}
+_PART = {"name", "role", "material", "shape", "pattern", "magnet_direction", "phase", "turns", "section_divisions"}
 
 
 class CaseIRError(ValueError):
@@ -143,8 +143,11 @@ def validate_case(case: Any) -> dict[str, Any]:
             _need(part.get("phase") in _PHASES, f"part {name}: phase must be one of {list(_PHASES)}")
             turns = part.get("turns")
             _need(isinstance(turns, int) and not isinstance(turns, bool) and 1 <= turns <= 100000, f"part {name}: turns must be an integer from 1 to 100000")
+            if "section_divisions" in part:
+                divisions = _divisions(part["section_divisions"], f"part {name}.section_divisions", 2)
+                _need(max(divisions) <= 100, f"part {name}: section_divisions must be at most 100")
         else:
-            _need("phase" not in part and "turns" not in part, f"part {name}: only coils take phase and turns")
+            _need(not {"phase", "turns", "section_divisions"} & set(part), f"part {name}: only coils take phase, turns and section_divisions")
         pattern = part.get("pattern")
         if pattern is not None:
             _need(isinstance(pattern, dict) and set(pattern) == {"count", "angle_deg"}, f"part {name}.pattern needs count and angle_deg")
