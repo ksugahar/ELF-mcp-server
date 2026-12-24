@@ -339,7 +339,8 @@ def elf_run_case(
     Optional flux_linkage [{mid, nb3=4, source_mid=0}] reads each coil's flux linkage
     (GET_FLUM; source_mid 0 = all sources, otherwise only that coil's contribution)
     at every angle; with speed_rpm the induced voltage e = -dPsi/dt is added
-    (central differences over the swept angles, so use a fine, ordered sweep;
+    (three-point differences weighted by the angle steps; the angles must only increase
+    or decrease, at least two, and a fine sweep is more accurate;
     the first and last angles are one-sided and less accurate).
 
     Where the server is configured with a job queue (ELF_MCP_LAUNCHER), the reply is

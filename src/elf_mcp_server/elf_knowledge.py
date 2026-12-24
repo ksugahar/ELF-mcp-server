@@ -2650,7 +2650,7 @@ mesh separately before drawing a conclusion.
 For ELF/MAGIC, run `elf_run_case(workflow="torque_sweep")` with
 `sweep.flux_linkage=[{"mid": <phase coil>}, ...]` and `sweep.speed_rpm`: it
 reads GET_FLUM per coil at every angle (source_mid 0 = all sources) and adds
-`e = -dPsi/dt` by central differences. Check the sign with a one-coil test and
+`e = -dPsi/dt` by three-point differences weighted by the angle steps. Check the sign with a one-coil test and
 the angle step against a finer sweep before quoting harmonics.
 
 ## Independent waveform check

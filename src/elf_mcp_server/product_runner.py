@@ -572,7 +572,8 @@ def run_product_case(
                 "induced_voltage": {k: v for k, v in flux_columns.items() if k.startswith("emf_")} or None,
                 "flux_unit": "Wb x turns in the units of the case (FLUM sums the coil's elements)",
                 "induced_voltage_note": (
-                    f"e = -dPsi/dt at {speed_rpm:g} rpm, central differences over the swept angles"
+                    f"e = -dPsi/dt at {speed_rpm:g} rpm, three-point differences weighted by the angle steps, "
+                    "one-sided at the first and last angles"
                     if speed_rpm is not None else "give sweep.speed_rpm to get e = -dPsi/dt"
                 )} if flux_columns else {}),
             "table_file": f"{case}.torque.csv",
