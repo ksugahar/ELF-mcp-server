@@ -110,10 +110,10 @@ def _answer(query: dict[str, Any]) -> Any:
         return lookup_message(code, str(query.get("source", "solver")), str(query.get("product_home", "")))
     if kind == "cards":
         return input_catalog(
-            str(query.get("product_home", "")),
-            solver=str(query.get("solver", "")),
-            block=str(query.get("block", "")),
-            part_type=str(query.get("part_type", "")),
+            str(query.get("product_home") or ""),
+            solver=str(query.get("solver") or "").strip(),
+            block=str(query.get("block") or "").strip(),
+            part_type=str(query.get("part_type") or "").strip(),
         )
     raise ValueError(
         f"unknown kind {kind!r}; use guide, search, read, route, mesh_route, starter, validation, message or cards"

@@ -55,7 +55,7 @@ def test_changed_input_is_refused_by_the_job(case, monkeypatch) -> None:
     run_id = elf_run_case(**case)["run_id"]
     directory = Path(case["case_directory"])
     (directory / "C1.meg").write_text("BOOK MEP 3.50\n\nEND\n", encoding="ascii")
-    assert lr.main([str(directory / "C1.run.pending.json")]) == 1
+    assert _entry(directory, run_id) == 1
     assert "changed after" in elf_run_case(str(directory), "C1", run_id=run_id)["error"]
 
 
@@ -83,3 +83,116 @@ def test_bad_launcher_setting_is_an_error(text, monkeypatch) -> None:
     monkeypatch.setenv(lr.LAUNCHER_ENV, text)
     with pytest.raises(ValueError, match="JSON array"):
         lr.launcher_command()
+
+
+def _entry(directory: Path, run_id: str) -> int:
+    return lr.main([str(directory / "C1.run.pending.json"), run_id])
+
+
+def test_a_job_never_runs_the_request_of_another_run(case, monkeypatch) -> None:
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    first = elf_run_case(**case)["run_id"]
+    (directory / "C1.run.pending.json").unlink()  # the documented step after a cancellation
+    second = elf_run_case(**case)["run_id"]
+    monkeypatch.setattr(lr, "run_product_case", lambda *a, **k: pytest.fail("ran the wrong request"))
+    assert _entry(directory, first) == 1
+    assert elf_run_case(str(directory), "C1", run_id=second)["status"] == "pending"
+    assert not list(directory.glob("C1.run-*.json"))
+
+
+def test_finishing_job_keeps_the_pending_file_of_a_newer_run(case, monkeypatch) -> None:
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    pending = directory / "C1.run.pending.json"
+    first = elf_run_case(**case)["run_id"]
+
+    def solve(*args, **kwargs):
+        pending.write_text(json.dumps({"run_id": "b" * 12}), encoding="utf-8")
+        return {"status": "completed", "ok": True, "inputs": lr.check_product_case(
+            str(directory), "C1", workflow="mome", product_home=case["product_home"])["inputs"]}
+
+    monkeypatch.setattr(lr, "run_product_case", solve)
+    assert _entry(directory, first) == 0
+    assert json.loads(pending.read_text(encoding="utf-8"))["run_id"] == "b" * 12
+    assert elf_run_case(str(directory), "C1", run_id=first)["status"] == "completed"
+
+
+def test_input_replaced_just_before_the_solve_is_a_failure(case, monkeypatch) -> None:
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    run_id = elf_run_case(**case)["run_id"]
+    monkeypatch.setattr(lr, "run_product_case", lambda *a, **k: {
+        "status": "completed", "ok": True, "inputs": [{"name": "C1.mai", "bytes": 1, "modified_ns": 1, "sha256": "other"}]})
+    assert _entry(directory, run_id) == 1
+    assert "changed after" in elf_run_case(str(directory), "C1", run_id=run_id)["error"]
+
+
+def test_poll_while_the_job_removes_its_pending_file(case, monkeypatch) -> None:
+    directory = Path(case["case_directory"])
+    run_id = "a" * 12
+    (directory / "C1.run.pending.json").write_text(json.dumps({"run_id": run_id}), encoding="utf-8")
+    original = Path.read_text
+
+    def finishing(self, *args, **kwargs):
+        if self.name == "C1.run.pending.json":
+            (directory / f"C1.run-{run_id}.json").write_text('{"status": "completed"}', encoding="utf-8")
+            self.unlink()
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", finishing)
+    assert elf_run_case(str(directory), "C1", run_id=run_id)["status"] == "completed"
+
+
+def test_leftover_pending_file_of_a_finished_run_does_not_block(case, monkeypatch) -> None:
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    first = elf_run_case(**case)["run_id"]
+    (directory / f"C1.run-{first}.json").write_text('{"status": "completed"}', encoding="utf-8")
+    assert elf_run_case(**case)["status"] == "submitted"
+
+
+def test_replaced_input_above_the_digest_limit_is_refused(case, monkeypatch) -> None:
+    from elf_mcp_server import product_runner
+
+    monkeypatch.setattr(product_runner, "_MAX_HASH_BYTES", 4)
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    run_id = elf_run_case(**case)["run_id"]
+    (directory / "C1.meg").write_text("BOOK MEP 3.51\nEND\n", encoding="ascii")  # same size
+    assert _entry(directory, run_id) == 1
+    assert "changed after" in elf_run_case(str(directory), "C1", run_id=run_id)["error"]
+
+
+def test_queued_command_sees_pythonpath_but_not_the_case_folder(case, monkeypatch) -> None:
+    directory = Path(case["case_directory"])
+    (directory / "json.py").write_text("raise SystemExit('imported from the case folder')", encoding="ascii")
+    monkeypatch.setenv("PYTHONPATH", str(Path(lr.__file__).resolve().parents[1]))
+    show = "import subprocess,sys; print(subprocess.call(sys.argv[1:]), sys.argv[1:])"
+    _launcher(monkeypatch, [sys.executable, "-c", show])
+    sent = elf_run_case(**case)
+    assert "'-I'" not in sent["launcher_output"]
+    assert elf_run_case(str(directory), "C1", run_id=sent["run_id"])["status"] == "failed"
+
+
+def test_launcher_error_on_stdout_and_missing_launcher_are_reported(case, monkeypatch) -> None:
+    _launcher(monkeypatch, [sys.executable, "-c", "import sys; print('queue closed'); sys.exit(3)"])
+    reply = elf_run_case(**case)
+    assert "queue closed" in reply["launcher_error"] and reply["launcher_exit_code"] == 3
+    _launcher(monkeypatch, ["no-such-launcher-program"])
+    assert elf_run_case(**case)["status"] == "launch_failed"
+    assert not (Path(case["case_directory"]) / "C1.run.pending.json").exists()
+
+
+def test_core_count_reads_only_the_ncpu_card(tmp_path) -> None:
+    (tmp_path / "c.mai").write_text("SOL MOME\n\nNCPU 8\n  ncpu  2\n  NCPU\n  9\nEND\n", encoding="ascii")
+    assert lr._deck_cores(tmp_path, "c") == 2
+
+
+def test_result_scan_skips_the_queue_files(tmp_path, monkeypatch) -> None:
+    from elf_mcp_server.tools import elf_read_results
+
+    for name in ("C1.run.pending.json", f"C1.run-{'a' * 12}.json", "other.json"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("ELF_MCP_RUN_ROOT", str(tmp_path))
+    assert elf_read_results(run_path=str(tmp_path))["files_scanned"] == ["other.json"]

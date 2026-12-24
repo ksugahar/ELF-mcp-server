@@ -372,14 +372,29 @@ def _sweep_request(sweep: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError(f"the sweep has {count} points; the limit is {_MAX_SWEEP_POINTS}")
         angles = [start + index * step for index in range(count)]
     request["angles_deg"] = angles
+    flux = request.get("flux_linkage")
+    if isinstance(flux, list):
+        keys = [(e.get("mid"), e.get("source_mid", 0)) for e in flux if isinstance(e, dict)]
+        if any(key in keys[:index] for index, key in enumerate(keys)):
+            raise ValueError("flux_linkage names the same mid and source_mid twice; run a second sweep to compare nb3")
+    if sweep.get("speed_rpm") is not None and isinstance(angles, list):
+        if len(angles) < 2:
+            raise ValueError("speed_rpm needs at least two swept angles")
+        try:
+            steps = [b - a for a, b in zip(angles, angles[1:])]
+            ordered = all(d > 0 for d in steps) or all(d < 0 for d in steps)
+        except TypeError as exc:
+            raise ValueError("angles_deg must hold numbers") from exc
+        if not ordered:
+            raise ValueError("speed_rpm needs angles that only increase or decrease")
     return request
 
 
 def _flux_columns(result: dict[str, Any], speed_rpm: float | None) -> dict[str, list[float]]:
     """Flux linkage per coil, and the induced voltage e = -dPsi/dt when a speed is given.
 
-    dPsi/dtheta uses central differences (one-sided at the ends) on the swept angles, so the
-    angles must be distinct and ordered; dtheta/dt = speed_rpm * 2 pi / 60 rad/s.
+    dPsi/dtheta uses three-point differences weighted by the angle steps (central differences on
+    even steps, one-sided at the ends); _sweep_request made sure the angles are ordered; dtheta/dt = speed_rpm * 2 pi / 60 rad/s.
     """
     block = result.get("flux_linkage")
     if not block:
@@ -393,12 +408,14 @@ def _flux_columns(result: dict[str, Any], speed_rpm: float | None) -> dict[str, 
         columns[f"psi_{label}"] = psi
         if omega is not None and len(psi) >= 2:
             emf = []
+            slopes = [(psi[k + 1] - psi[k]) / (angles[k + 1] - angles[k]) for k in range(len(psi) - 1)]
             for k in range(len(psi)):
-                lo, hi = max(k - 1, 0), min(k + 1, len(psi) - 1)
-                dtheta = angles[hi] - angles[lo]
-                if dtheta == 0:
-                    raise ValueError("induced voltage needs distinct swept angles")
-                emf.append(-omega * (psi[hi] - psi[lo]) / dtheta)
+                if k in (0, len(psi) - 1):
+                    slope = slopes[0] if k == 0 else slopes[-1]
+                else:
+                    before, after = angles[k] - angles[k - 1], angles[k + 1] - angles[k]
+                    slope = (after * slopes[k - 1] + before * slopes[k]) / (before + after)
+                emf.append(-omega * slope)
             columns[f"emf_{label}"] = emf
     return columns
 

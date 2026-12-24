@@ -117,3 +117,30 @@ def test_induced_voltage_is_minus_dpsi_dt(tmp_path) -> None:
     header, first = path.read_text(encoding="utf-8").splitlines()[:2]
     assert header == "angle_deg,Tz,Fx,Fy,Fz,psi_mid5,emf_mid5"
     assert len(first.split(",")) == 7
+
+
+def test_emf_is_exact_for_a_quadratic_on_uneven_angles() -> None:
+    angles = [0.0, 1.0, 3.0, 4.0]
+    result = {"angles_deg": angles, "flux_linkage": {
+        "entries": [{"mid": 6, "nb3": 4, "source_mid": 0}], "values": [[a * a] for a in angles]}}
+    emf = runner._flux_columns(result, 1000.0)["emf_mid6"]
+    per_degree = [-e / 6000.0 for e in emf]  # 1000 rpm = 6000 deg/s
+    assert per_degree[1:3] == pytest.approx([2.0, 6.0])
+
+
+@pytest.mark.parametrize("angles, flux, message", [
+    ([5], [{"mid": 6}], "at least two"),
+    ([0, 1, 0], [{"mid": 6}], "increase or decrease"),
+    ([0, 1], [{"mid": 6}, {"mid": 6, "nb3": 8}], "twice"),
+])
+def test_bad_flux_requests_fail_before_the_solve(angles, flux, message, tmp_path) -> None:
+    sweep = {"rotor_mids": [1], "stress_mids": [9], "angles_deg": angles, "flux_linkage": flux, "speed_rpm": 1000}
+    with pytest.raises(ValueError, match=message):
+        runner.run_product_case(str(tmp_path), "c", workflow="torque_sweep", sweep=sweep)
+
+
+def test_torque_only_sweep_does_not_need_the_flux_export() -> None:
+    from types import SimpleNamespace
+
+    dll = SimpleNamespace(SET_MOV1=SimpleNamespace(), SET_AMP1=SimpleNamespace(), GET_FORT=SimpleNamespace())
+    worker._configure_sweep(dll, flux=False)

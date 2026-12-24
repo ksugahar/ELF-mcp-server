@@ -377,6 +377,7 @@ def parse_run_result_payload(
     }
 
 
+_QUEUE_FILE = re.compile(r"\.run(?:-[0-9a-f]{12}|\.pending)\.json$")
 RESULT_FILE_SUFFIXES = {".json", ".csv", ".txt", ".log", ".out", ".mah", ".maf", ".mag"}
 
 RESULT_TEXT_MAX_BYTES = 2_000_000
@@ -604,6 +605,8 @@ def parse_run_result_path(
                 try:
                     item.relative_to(path)
                 except ValueError:
+                    continue
+                if _QUEUE_FILE.search(file_name):  # replies of queued elf_run_case calls, not solver results
                     continue
                 if item.is_file() and item.suffix.lower() in RESULT_FILE_SUFFIXES:
                     candidates.append(item)

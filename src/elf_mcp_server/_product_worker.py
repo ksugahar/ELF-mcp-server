@@ -127,13 +127,13 @@ def _configure(dll: ctypes.CDLL) -> None:
         function.argtypes = []
 
 
-def _configure_sweep(dll: ctypes.CDLL) -> None:
+def _configure_sweep(dll: ctypes.CDLL, *, flux: bool) -> None:
     int_p, dbl_p = ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_double)
     for name, types in (
         ("SET_MOV1", [int_p, dbl_p, dbl_p, dbl_p, dbl_p]),
         ("SET_AMP1", [int_p, dbl_p]),
         ("GET_FORT", [int_p] + [dbl_p] * 6),
-        ("GET_FLUM", [int_p, int_p, int_p, dbl_p]),
+        *([("GET_FLUM", [int_p, int_p, int_p, dbl_p])] if flux else []),
     ):
         function = getattr(dll, name)
         function.restype = None
@@ -142,7 +142,7 @@ def _configure_sweep(dll: ctypes.CDLL) -> None:
 
 def _run_sweep(dll: ctypes.CDLL, sweep: dict[str, Any], calls: list[str]) -> dict[str, Any]:
     """Rotate, excite, solve and read the force on the stress surface for each angle."""
-    _configure_sweep(dll)
+    _configure_sweep(dll, flux=bool(sweep["flux_linkage"]))
     index = _TORQUE_INDEX[sweep["torque_component"]]
     zero = ctypes.c_double(0.0)
     angles, torque, force = [], [], []
