@@ -14,9 +14,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:6af162d219a8b6fe2ca12fbaa315194e203d39bbfa701dd9e455bdbb46f34c35"
     },
@@ -30,9 +30,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:fe88fdef314fc6d7a9affc2b1af0f2c60bab419c405f5c7356e6e8a0107364ef"
     },
@@ -46,9 +46,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:59f41a29d800c05be9c50cb7d32e41c2e2d13d2704937018e3890ad08709610c"
     },
@@ -62,9 +62,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:0d88005332cf7d8c420b1a66b3288af3dfd55add116379b8d7c36d295bbac3bc"
     },
@@ -78,9 +78,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:e8a20ef851b6eb7933b28d1d42d06a3967317c8f1ad302aa0ced4d57d550ef32"
     },
@@ -94,9 +94,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:75c4e941258b7e0518695d1466ab8465c95b8d017f8be87a19e79c25edbfab14"
     },
@@ -110,9 +110,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:a9b11fdb5dcf8d42044b81b6273142a936e7bb47ce37f7d048cc3a7a10f64ee4"
     },
@@ -126,9 +126,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:5c983c793a2d26838f5273708ba4388799251872a0bed6061fe9f073021df2a0"
     },
@@ -142,9 +142,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:6472a4be90b992835c7f086d7b5fd010f66c0ae6d0fd617de15daf97057c3a6b"
     },
@@ -158,9 +158,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:e11b0f04dddeb5d900a2264ae7cd7a6ef9673ba1314f4fa0c9cd295260247eab"
     },
@@ -174,9 +174,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:66f01d90e50c03691fbdcabec351045ab24fb6e6c31237d39771c0c49f99e66d"
     },
@@ -190,9 +190,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:7559bf52171dadf40b06922c8534dcc187b01741239daf71698e8ee90c3326d4"
     },
@@ -206,9 +206,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:b9e26d6a72326765f85f6fc323f437259e6c9195d293f0bafcb849621d7574e9"
     },
@@ -222,9 +222,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:7982cb16cd556d1d34838e0430f4204fc3055e7ac94fc75e153acc30c0592f71"
     },
@@ -238,9 +238,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:7e8da56df8d2c04fe3a9bbad037a95df4ff960e6c94c169990b6001e0910d882"
     },
@@ -254,9 +254,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:ded3524ee01ed4191d627be1fe78a22f300e8cc888f7675af32db24034b8abd3"
     },
@@ -270,9 +270,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:0f77e53fed845f0c63220d6aa163d3c5266e781d9b979d96d15bd4bbce14e12f"
     },
@@ -286,9 +286,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:45d8349601579862d33773c971667975c3e25b207073c717f51af0552ec57b2a"
     },
@@ -302,9 +302,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:985d2cc7ca68d7019cedd1ce0e4851b2a6ec2c40101aa98637e19d5baedf8783"
     },
@@ -318,9 +318,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:2c0c3164bd4f53d7f00e3df0ac617b1cec7cc195994bdb806a6d849ecebed23b"
     },
@@ -334,9 +334,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:6a4c731358f779a5da02f64200912a32b77995c0f6f8174cb795e7021ed15fdc"
     },
@@ -350,9 +350,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:654d03ceb957847f15a98a93e91d83901bff9802881fc8c7538733c6fe9e8a48"
     },
@@ -366,9 +366,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:e46c5f1098df8a6efde2947dc91d253effd12b64b9137315a00fcc0dfc49ceae"
     },
@@ -382,9 +382,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:4a428b8c78d64fbc208cb35cddbffab97463295b09081c5cf9d0e346213930d2"
     },
@@ -398,9 +398,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:4d7cd789bc2fe0b624ac8838d254df76320d3410cdf31e4db873624acda9fdeb"
     },
@@ -414,9 +414,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:75cd40953f10ba5177c8b595fa2581bcbd93854bde4bb04d90d94672a4d00a95"
     },
@@ -430,9 +430,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:0d63a8e8a6df2728595bdb911070b011f5c0c1e955c45c5dc3c83c083d1293d7"
     },
@@ -446,9 +446,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:8af8978ac8ae93c75bf5b09bec508d3fecdfd60627f3c5a3ee77283f82646e8e"
     },
@@ -462,9 +462,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:66beee3496d3de1eae4207c5f8307256d49c3e13d316e8286622d4c13c573a64"
     },
@@ -478,9 +478,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:7d17ed9a7ef8dade52f7bc21313b99f48a1e0174d921dbb4189e2d09a3a826ca"
     },
@@ -494,9 +494,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:abf091c52f7bfce2590f294df151ef4282ab16723f5aa0f551234284dae8dae4"
     },
@@ -510,9 +510,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:f635d2a5976cae037757e486577c8bdc1f2563f37f6e6f3fced5fd153eeea1d3"
     },
@@ -527,11 +527,11 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
-      "content_sha256": "sha256:85b5976150039f4d825342ec2e024f66fcb469c7f656f6024169bba123a8ee2d"
+      "content_sha256": "sha256:506354505ee2ebdadf1240320c43ba8a8819b5d7e454bdf96bd2bdd702afc5fc"
     },
     "application/numeric_flum_law_64": {
       "cases": 64,
@@ -544,9 +544,9 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
       "content_sha256": "sha256:d1f480148382c99decd042af87c4ea6e5dd1bd3e6aa2365166dbd372b5729c79"
     },
@@ -561,9 +561,9 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
       "content_sha256": "sha256:85d0c3cde7926726b90a80fd7dc17e9cb969c02cf3999520b050debc483118f2"
     },
@@ -578,9 +578,9 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
       "content_sha256": "sha256:b927c336ed8f0fecf2a9752e15fb5839b1127a309f866997c311ccc1bfb686f1"
     },
@@ -595,11 +595,11 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
-      "content_sha256": "sha256:fced27924fe3b61eb9c56f9628038ffc4cd6dfccf39bc69207022cda6e9d3a9f"
+      "content_sha256": "sha256:fb77af716ecbb1b08aa32e1992ea7ba6ce0e2a5858d52f3ecea3137fc1f8bf02"
     },
     "application/numeric_permanent_magnet_100": {
       "cases": 100,
@@ -612,11 +612,11 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
-      "content_sha256": "sha256:17908dfbc245e3f4a2f3af57f32846ddb996f117a710b19c61965c32688c5ba3"
+      "content_sha256": "sha256:38c95babcd4255566b8a3a76940b21af00ef76497780139b69ef58f857e06314"
     },
     "application/numeric_transformer_coupling_100": {
       "cases": 100,
@@ -629,11 +629,11 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
-      "content_sha256": "sha256:f71eac3bec9df663e6814da7e16444a91adb2a9c67541f4ac85cf2fc1eea3e1d"
+      "content_sha256": "sha256:d212a035e7620c0c66bd351abebf6588a3bfa92bac72538782adf951bf84cd03"
     },
     "application/numeric_validation_anchors_10": {
       "cases": 10,
@@ -646,11 +646,11 @@
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed"
+        "independent_numeric_invariants_passed"
       ],
-      "validation_level": "ngsolve_numeric_invariant",
+      "validation_level": "independent_numeric_invariant",
       "validation_scope": "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed.",
-      "content_sha256": "sha256:05cc348d52531f9e530ecf8758d1c67e9803f1c87e1c666025b0fa69d3118517"
+      "content_sha256": "sha256:cd41e249f1b21392784fa0ce870b0292a8b17f6e2fe37a95e0b84bc38a7d2567"
     },
     "application/relay_solenoid_10": {
       "cases": 10,
@@ -662,9 +662,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:6c79657c069879004f2e5cb9b77df7929892c9e8793e2b4011a2995d151a6184"
     },
@@ -678,9 +678,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:42d356ea5d8eff8f2e5679509ae397d5f8b3fbfe44ece66246e3f0d27c60140d"
     },
@@ -694,9 +694,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:1021424a7a8385b04eacd08e9002c598b5c980849fc311e96cffee43e52ef5aa"
     },
@@ -710,9 +710,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:eb128028857ce6a67419437c01135f40e808f615bd6558df3ebec0ccd9880ff9"
     },
@@ -726,9 +726,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:0d44ad3fe50f19e6f79f01a793bb29a9822aa75511ef321ccead07cc8146a860"
     },
@@ -742,9 +742,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:7d1f6ad18ba15bae13317f38e62304abb534bef5748f278c05730f8791e42802"
     },
@@ -758,9 +758,9 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:3320bc30d68011fa51356f332887576f9ab9941c052a6670e7e66b4e3dc63acd"
     },
@@ -774,13 +774,13 @@
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive"
+        "independent_proxy_energy_positive"
       ],
-      "validation_level": "ngsolve_proxy_energy",
+      "validation_level": "independent_proxy_energy",
       "validation_scope": "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive.",
       "content_sha256": "sha256:3072d91919d4bd7a5b2eea923a8d1580da782ea529398b191f8b637bf4594f3f"
     }
   },
   "content_digest_algorithm": "sha256-path-and-lf-normalized-bytes-v1",
-  "content_sha256": "sha256:e90901a9d6c0b1134fa600534caa28b3096cd798a9e9751911e18251cce07e0e"
+  "content_sha256": "sha256:795f43b4f6cfb4cf67ecfc050460389329830c1c9939742d60f59da6338342c8"
 }

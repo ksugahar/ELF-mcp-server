@@ -25,7 +25,7 @@ def _summary() -> dict:
             "executed_at_utc": "2026-07-31T11:00:00+00:00",
         },
         "replacement_route": {
-            "lane_id": "ngsolve_electrostatics_bem",
+            "lane_id": "independent_electrostatics_bem",
             "solver_ready": True,
             "executed": True,
             "verification_count": 3,

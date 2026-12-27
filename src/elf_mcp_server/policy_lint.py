@@ -11,6 +11,7 @@ import glob
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import zipfile
 
@@ -30,8 +31,6 @@ CURATED_PATHS = (
 )
 
 PRIVATE_MARKERS = (
-    "EMD" + "LAB",
-    "emd" + "lab",
     "S:\\",
     "S:/",
     "W:\\",
@@ -42,13 +41,49 @@ PRIVATE_MARKERS = (
     "_crossval",
     "internal:",
     "LAB private",
-    "COMSOL_Multiphysics_MCP",
-    "FEMM",
-    "JMAG",
     "elf_converter",
-    "Math" + "Works",
-    "MAT" + "LAB MCP Server",
 )
+
+# Names of other analysis software stay out of this repository. They are kept as SHA-256 prefixes of
+# the lower-case word, so the list does not name them. ELF, Radia and Cubit are allowed.
+OTHER_SOFTWARE_DIGESTS = frozenset({
+    "063de0773639dd9f",
+    "0bdd1681319b0b88",
+    "0c706679d12b6123",
+    "0e364c206974b5d9",
+    "11b4e8389f1e31cd",
+    "1ec201e53077ee19",
+    "2552a9843c49f92b",
+    "2fa4d76dc0893038",
+    "4119d7b337175fb7",
+    "493a13b75abb7a42",
+    "4dc291ad2a05eb71",
+    "5a80e4ba8e6d0425",
+    "6bfbaac71e1cb887",
+    "6ed9d6a4241b358e",
+    "72b7b73f9e7e4b96",
+    "82dcdedcfccea551",
+    "87bbf8f3db450a1a",
+    "926c66200c27c8d8",
+    "9d8f770f1fa56083",
+    "b475515f587acda0",
+    "b5a28fbec19341f0",
+    "d2b84dbcadbb2334",
+    "e385ddceed279110",
+    "ec90fd1737055f11",
+    "f79926c01dc6dfc2",
+    "fee6fd0cc1707a18",
+})
+_WORD = re.compile(r"[A-Za-z]+")
+
+
+def _digest(word: str) -> str:
+    return hashlib.sha256(word.lower().encode("ascii")).hexdigest()[:16]
+
+
+def other_software_names(text: str) -> list[str]:
+    """Words of ``text`` that name other analysis software, in lower case."""
+    return sorted(word for word in {w.lower() for w in _WORD.findall(text)} if _digest(word) in OTHER_SOFTWARE_DIGESTS)
 
 SAMPLE_OUTPUT_SUFFIXES = (".mao", ".mag", ".mat", ".mac")
 SAMPLE_OUTPUT_MARKERS = SAMPLE_OUTPUT_SUFFIXES + ("summary.csv",)
@@ -64,8 +99,8 @@ PUBLICATION_BATCHES_NAME = "PUBLICATION_BATCHES.json"
 PUBLICATION_CHECKPOINT_SIZE = 100
 VALIDATION_LEVELS = {
     "static_input_contract",
-    "ngsolve_proxy_energy",
-    "ngsolve_numeric_invariant",
+    "independent_proxy_energy",
+    "independent_numeric_invariant",
 }
 LEVEL_REQUIRED_CHECKS = {
     "static_input_contract": {
@@ -74,20 +109,20 @@ LEVEL_REQUIRED_CHECKS = {
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
     },
-    "ngsolve_proxy_energy": {
+    "independent_proxy_energy": {
         "input_syntax_lint_passed",
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
-        "ngsolve_proxy_energy_positive",
+        "independent_proxy_energy_positive",
     },
-    "ngsolve_numeric_invariant": {
+    "independent_numeric_invariant": {
         "input_syntax_lint_passed",
         "mesh_input_readable",
         "forbidden_marker_scan_passed",
         "mai_meg_pair_present",
         "analytic_flux_invariants_passed",
-        "ngsolve_numeric_invariants_passed",
+        "independent_numeric_invariants_passed",
     },
 }
 
@@ -204,12 +239,12 @@ def _validate_public_sample_manifest(repo: Path, samples: Path) -> list[str]:
         scope = entry.get("validation_scope")
         if not isinstance(scope, str) or not scope.strip():
             issues.append(f"{rel_manifest}: family {family!r} missing validation_scope")
-        if "ngsolve_proxy_energy_positive" in checks_set and level != "ngsolve_proxy_energy":
+        if "independent_proxy_energy_positive" in checks_set and level != "independent_proxy_energy":
             issues.append(
-                f"{rel_manifest}: family {family!r} has ngsolve proxy check but "
+                f"{rel_manifest}: family {family!r} has independent proxy check but "
                 f"validation_level={level!r}"
             )
-        if "ngsolve_numeric_invariants_passed" in checks_set and level != "ngsolve_numeric_invariant":
+        if "independent_numeric_invariants_passed" in checks_set and level != "independent_numeric_invariant":
             issues.append(
                 f"{rel_manifest}: family {family!r} has numeric invariant check but "
                 f"validation_level={level!r}"
@@ -485,6 +520,7 @@ def run_policy_lint(root: Path | str | None = None) -> list[str]:
         for marker in PRIVATE_MARKERS:
             if marker in text:
                 issues.append(f"{rel}: contains private marker {marker!r}")
+        issues.extend(f"{rel}: names other software {name!r}" for name in other_software_names(text))
 
     samples = repo / "src" / "elf_mcp_server" / "public_samples"
     if samples.exists():
@@ -500,6 +536,7 @@ def run_policy_lint(root: Path | str | None = None) -> list[str]:
                 for marker in SAMPLE_OUTPUT_MARKERS + PRIVATE_MARKERS:
                     if marker in text:
                         issues.append(f"{rel}: contains forbidden marker {marker!r}")
+                issues.extend(f"{rel}: names other software {name!r}" for name in other_software_names(text))
 
     return issues
 
@@ -540,6 +577,7 @@ def audit_wheel(wheel: Path | str) -> list[str]:
             for marker in PRIVATE_MARKERS:
                 if marker in text:
                     issues.append(f"{path.name}:{name}: contains private marker {marker!r}")
+            issues.extend(f"{path.name}:{name}: names other software {word!r}" for word in other_software_names(text))
         required = {
             "elf_mcp_server/runtime.py",
             "elf_mcp_server/tools.py",

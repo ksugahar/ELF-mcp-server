@@ -14,10 +14,10 @@ SCOPES = {
     "static_input_contract": (
         "Public input-pair presence, syntax, readability, and forbidden-marker checks passed."
     ),
-    "ngsolve_proxy_energy": (
+    "independent_proxy_energy": (
         "Public input-contract checks passed and an independent open proxy-field energy sanity check was positive."
     ),
-    "ngsolve_numeric_invariant": (
+    "independent_numeric_invariant": (
         "Public input-contract checks, analytic FLUM-contract invariants, and independent open proxy invariants passed."
     ),
 }
@@ -27,9 +27,9 @@ ALLOWED_CHECKS = {
     "mesh_input_readable",
     "forbidden_marker_scan_passed",
     "mai_meg_pair_present",
-    "ngsolve_proxy_energy_positive",
+    "independent_proxy_energy_positive",
     "analytic_flux_invariants_passed",
-    "ngsolve_numeric_invariants_passed",
+    "independent_numeric_invariants_passed",
 }
 
 

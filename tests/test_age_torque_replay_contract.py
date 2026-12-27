@@ -36,7 +36,7 @@ def _fixture() -> dict[str, object]:
             "executed_at_utc": "2026-07-31T14:00:00+00:00",
         },
         "replacement_route": {
-            "lane_id": "ngsolve_age",
+            "lane_id": "independent_age",
             "solver_ready": True,
             "executed": True,
             "discretization_converged": True,
@@ -65,7 +65,7 @@ def test_rejects_wrong_replacement_lane() -> None:
     summary = _fixture()
     summary["replacement_route"]["lane_id"] = "unlisted_reduced_fem_lane"
     result = age_torque_replay_contract_gate(json.dumps(summary))
-    assert "replacement_is_executed_same_identity_ngsolve_age" in result["issues"]
+    assert "replacement_is_executed_same_identity_independent_age" in result["issues"]
 
 
 def test_rejects_embedded_values_or_paths() -> None:
@@ -81,7 +81,7 @@ def test_rejects_stale_or_unbalanced_replay() -> None:
     summary["replacement_route"]["action_reaction_verified"] = False
     result = age_torque_replay_contract_gate(json.dumps(summary))
     assert "source_outputs_are_fresh_and_bounded" in result["issues"]
-    assert "replacement_is_executed_same_identity_ngsolve_age" in result["issues"]
+    assert "replacement_is_executed_same_identity_independent_age" in result["issues"]
 
 
 def test_rejects_arbitrary_three_dimensional_overclaim() -> None:

@@ -33,7 +33,7 @@ def _summary() -> dict:
             },
             "successor_route_counts": {
                 "radia_field_to_xsuite": 1,
-                "ngsolve_electrostatics_bem": 1,
+                "independent_electrostatics_bem": 1,
                 "radia_magnetic_lane": 2,
             },
         },
@@ -123,7 +123,7 @@ def test_corpus_contract_rejects_solved_values_or_retirement_overclaim():
 def test_corpus_contract_rejects_electrostatics_misrouted_as_eddy_current():
     payload = _summary()
     routes = payload["inventory"]["successor_route_counts"]
-    routes.pop("ngsolve_electrostatics_bem")
+    routes.pop("independent_electrostatics_bem")
 
     result = corpus_replay_contract_gate(json.dumps(payload))
 

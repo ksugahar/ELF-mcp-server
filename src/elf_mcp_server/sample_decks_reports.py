@@ -413,10 +413,10 @@ def format_cross_validation_summary(
     gaps = summary["gaps"]
     lines.extend(["", "## Gaps"])
     if gaps["families_without_independent_cross_validation"] == 0:
-        lines.append("- No family is missing independent NGSolve cross-validation.")
+        lines.append("- No family is missing independent cross-validation.")
     else:
         lines.append(
-            "- Families missing independent NGSolve cross-validation: "
+            "- Families missing independent cross-validation: "
             + ", ".join(f"`{fam}`" for fam in gaps["gap_families"])
         )
     if gaps["families_without_physical_quantity"] == 0:

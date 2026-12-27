@@ -1,6 +1,6 @@
 USE  MAGIC  3.50
 * Numeric AC loss anchor nal055: lateral conductor offset symmetry x -4.
-* Evaluation quantities: AC FLUM flux linkage, NGSolve proxy magnetic energy, and eddy-loss proxy P ~ I^2 f^2 / rho.
+* Evaluation quantities: AC FLUM flux linkage, independent proxy magnetic energy, and eddy-loss proxy P ~ I^2 f^2 / rho.
 * Validation laws: frequency-square, current-square, resistivity inverse, distance decay, symmetry, add/cancel, thickness, and width trends.
 
 PRE

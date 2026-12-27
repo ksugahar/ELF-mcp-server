@@ -323,7 +323,7 @@ def build_2d_motor_template(
             "series_or_shunt_field",
         ],
         "requested_observables": observables,
-        "meg_generation_path": "llm_2d_template_then_netgen_2d_remesh",
+        "meg_generation_path": "llm_2d_template_then_external_2d_remesh",
         "hard_validation_rules": [
             "all radii must be strictly increasing per layer",
             "airgap thickness must be positive",

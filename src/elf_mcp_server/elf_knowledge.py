@@ -127,9 +127,9 @@ sets the physical current direction: in the tested clockwise order a given `AMP1
 the current the opposite way. Confirm the direction with a one-coil test before trusting
 torque or flux linkage. Checks: a 2D SPM with 6 elements per coil side (without the
 division the flux linkage was 6x too large and the iron field reversed; with it the
-phase flux matched NGSolve with 0.3 % normalised RMS difference over seven rotor angles,
+phase flux matched an independent field solution with 0.3 % normalised RMS difference over seven rotor angles,
 1.5 mm mesh); a 3D air-core ring coil (880 MAGIC hexes, 20 parallel cells across the
-section: -0.41 % against an axisymmetric NGSolve model; 196 hexes, 7 cells: -1.1 %); an
+section: -0.41 % against an independent axisymmetric model; 196 hexes, 7 cells: -1.1 %); an
 axisymmetric (DIM R) iron-core solenoid (differences of 0.1 to 0.7 % in magnitude over
 mu_r 100 to 10000 and three meshes, not shrinking to zero with refinement).
 
@@ -792,7 +792,7 @@ phase flux drifted 2.41 -> 2.46 -> 2.51 mWb-turn and the reported yoke BMAX
 1.7 -> 3.1 -> 9.6 T. With a saturating curve (illustrative, not a measured steel:
 initial mu_r 500, saturation polarisation 2 T, about 20 points up to 4e5 A/m) the
 same three meshes gave 2.349 / 2.375 / 2.352 mWb-turn (BMAX 1.2 -> 1.9 T), within
-1 % of an independent NGSolve scalar-potential model using the same curve. The
+1 % of an independent scalar-potential model using the same curve. The
 cause of the linear-curve drift was not established. For sheet-like iron: give a
 saturating B-H curve, read BMAX per MID in the .mao, and repeat with more elements
 across the thickness before trusting a number; MMT thin-plate elements are the
@@ -1586,7 +1586,7 @@ MESHING_GUIDELINES = """\
 ## Air-gapped cores: refine the iron at the gap (checked against two other solvers)
 For an axisymmetric pot core with a 1 mm centre-leg gap (mu_r 1000, MMB4R/MCL4R,
 Cubit mesh) the inductance depended on the mesh: with iron element size 1.5 mm next to
-the gap (larger than the gap) it was -4.2 % from an independent NGSolve model, with
+the gap (larger than the gap) it was -4.2 % from an independent model, with
 1.0 mm -1.8 %, with 0.5 mm +0.2 % (the rest of the mesh was refined too, so the effect
 of the gap region alone was not isolated). For a gapped core, a gap-side element size of
 about half the gap is a reasonable starting point; confirm it with one finer mesh before
@@ -2335,8 +2335,8 @@ has only been run with MAGIC; check an ELFIN force against a known case before u
   example, and do not call it a numeric anchor until the checked quantity is
   extracted.
 - **Write `.meg` directly from Python**: `elf_mcp_server.meg_writer` writes
-  and reads ELF/MAGIC `.meg` decks with no Cubit plugin, compiled module or
-  Nastran step. Build a neutral mesh with `blocks_to_mesh(nodes, blocks, dim,
+  and reads ELF/MAGIC `.meg` decks with no Cubit plugin or
+  compiled module. Build a neutral mesh with `blocks_to_mesh(nodes, blocks, dim,
   scale=..., symmetry=..., space_nodes=...)`, where each `MegBlock` carries a
   label prefix (`MMB`, `MCO`, ...), a shape (`line2`, `tri3`, `quad4`, `tet4`,
   ...), connectivity and a group id; then `write_meg(mesh, path)`. `dim` is
@@ -2346,7 +2346,7 @@ has only been run with MAGIC; check an ELFIN force against a known case before u
   unless `overwrite=True`. From Cubit, run `elf_mcp_server.cubit_to_meg` in an
   external Python that imports Cubit itself (`export_meg_from_file(model,
   out, dim, labels)`, or `python -I -B cubit_to_meg.py model.cub5 out.meg
-  --dim T --labels 1:MMB,2:none`); not through Exodus or Nastran files and not
+  --dim T --labels 1:MMB,2:none`); not through an intermediate mesh file and not
   from Cubit's embedded Python. For the standard ELF route, use IEmesh
   (`elf_build_mesh`, `IEmeshBuilder` in `python_client`).
   `read_meg` returns the same structure for a round-trip check.
@@ -2377,7 +2377,7 @@ github.com/ksugahar/ELF) is driven from Python via the `magic_dll.Magic` wrapper
     Bv, Hv = magic.compute_field_at(x, y, z)        # field at a point
     magic.finalize()
 
-Set `KMP_DUPLICATE_LIB_OK=TRUE` when using netgen + magic.dll in the same process.
+Set `KMP_DUPLICATE_LIB_OK=TRUE` when magic.dll shares the process with another library that loads its own OpenMP runtime.
 
 VERIFIED (2026-06-14): a uniformly magnetized block's on-axis fringe field matches the
 exact closed form (Camacho & Sosa, Rev. Mex. Fis. E 59 (2013) 8-17) to ~machine precision
@@ -2545,7 +2545,7 @@ status, and the open gate name.
 
 
 MULTIPORT_INDUCTANCE_COMPARISON = """\
-# Multiport inductance matrix comparison with ELF/MAGIC and NGSolve
+# Multiport inductance matrix comparison with ELF/MAGIC and an independent solver
 
 Start with linear, reciprocal magnetostatics and fixed geometry. Use terminal
 currents in amperes, flux linkage in weber-turns, and L in henries. Match
@@ -2695,7 +2695,7 @@ _TOPICS = {
     "python_api": ("Python/ctypes interfaces, calling conventions, and common pitfalls.", PYTHON_API_DOCS),
     "live_drive": ("Notes on the open MAGIC live-drive route.", LIVE_DRIVE_DOCS),
     "force_gap_contract": ("Define and validate observables for PM force-gap sweeps.", FORCE_GAP_OBSERVABLE_CONTRACT),
-    "multiport_inductance_comparison": ("Compare port inductance matrices across ELF/MAGIC and NGSolve.", MULTIPORT_INDUCTANCE_COMPARISON),
+    "multiport_inductance_comparison": ("Compare port inductance matrices across ELF/MAGIC and an independent solver.", MULTIPORT_INDUCTANCE_COMPARISON),
     "maxwell_stress_surface_package": ("Package Maxwell-stress surface and force or torque evidence.", MAXWELL_STRESS_SURFACE_PACKAGE_CONTRACT),
 }
 

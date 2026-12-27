@@ -68,7 +68,7 @@ def electrostatic_replay_contract_gate(summary_json: str) -> dict:
         )
         and bool(str(source.get("executed_at_utc") or "").strip()),
         "replacement_is_executed_same_identity": replacement.get("lane_id")
-        == "ngsolve_electrostatics_bem"
+        == "independent_electrostatics_bem"
         and replacement.get("solver_ready") is True
         and replacement.get("executed") is True
         and int(replacement.get("verification_count") or 0) > 0

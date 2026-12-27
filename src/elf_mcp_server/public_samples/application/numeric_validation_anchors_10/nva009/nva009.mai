@@ -1,6 +1,6 @@
 USE  MAGIC  3.50
 * Numeric validation anchor nva009: opposed source-pair cancellation.
-* Designed for ELF-vs-NGSolve invariant checks: current scaling, sign, distance, symmetry, and cancellation.
+* Designed for ELF-vs-independent invariant checks: current scaling, sign, distance, symmetry, and cancellation.
 
 PRE
   COI1 10 0 40 4 4 A

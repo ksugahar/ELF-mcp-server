@@ -4,8 +4,8 @@ This directory contains lab-authored ELF-runnable ELF/MAGIC input decks.
 Only validation-passed input-deck pairs are published here; candidate,
 failed, or unverified cases stay outside this directory until they pass the
 public sample validation gate and are listed in `VALIDATED_MANIFEST.json`.
-All published cases have an independent NGSolve proxy-field gate; the numeric
-anchor families additionally carry ELF `FLUM`-derived and NGSolve invariant
+All published cases have an independent proxy-field gate; the numeric
+anchor families additionally carry ELF `FLUM`-derived and independent invariant
 checks.
 The machine-readable contract is `VALIDATED_MANIFEST.json`; MCP clients can
 summarize it through `elf_inspect (validation)`.
@@ -25,14 +25,14 @@ Excluded files:
 
 Validation levels:
 
-- `ngsolve_proxy_energy`: broad independent proxy-field energy sanity gate for
+- `independent_proxy_energy`: broad independent proxy-field energy sanity gate for
   the published deck family; this is not a full absolute field/force/torque/loss
   agreement suite.
-- `ngsolve_numeric_invariant`: stronger compact-anchor gate with ELF `FLUM`
+- `independent_numeric_invariant`: stronger compact-anchor gate with ELF `FLUM`
   ratio/sign/law invariants, `FLUM`-derived inductance/co-energy invariants,
   `FLUM`-derived force/torque-gradient invariants, AC-loss proxy invariants,
   magnetic-circuit proxy invariants, permanent-magnet proxy invariants, and
-  transformer-coupling proxy invariants, and independent NGSolve proxy
+  transformer-coupling proxy invariants, and independent proxy
   invariants.
 
 Publication cadence:
@@ -50,14 +50,14 @@ results.
 Quality labels used by the MCP tools:
 
 - `gold_numeric_invariant`: 674 numeric-anchor cases where ELF `FLUM`-derived
-  scaling/sign/energy/loss/coupling invariants and independent NGSolve proxy
+  scaling/sign/energy/loss/coupling invariants and independent proxy
   invariants both passed.
 - `silver_observable_contract`: 410 runnable authoring-pattern cases where
-  ELF/MAGIC run checks and independent NGSolve proxy-field energy checks
+  ELF/MAGIC run checks and independent proxy-field energy checks
   passed, and the public `.mai` decks expose the expected FLUM/OHM2/FREQ/HBRM/
   HBCU markers for their mapped physical quantities.
 - `silver_proxy_energy`: 276 broader runnable authoring-pattern cases where
-  ELF/MAGIC run checks passed and an independent NGSolve proxy-field energy
+  ELF/MAGIC run checks passed and an independent proxy-field energy
   sanity gate was positive. This is useful for authoring patterns, but is not
   a claim of full absolute field/force/torque/loss agreement.
 
@@ -85,7 +85,7 @@ Representative routing:
   observable-contract upgrade and reports required deck markers for each
   enhanced family.
 - `elf_inspect (validation)` audits the validation contract across
-  all 1360 cases. It requires every family to have an independent NGSolve
+  all 1360 cases. It requires every family to have an independent
   cross-check, reports that no family is missing one, and separates stronger
   `gold_numeric_invariant` families from enhanced `silver_observable_contract`
   and broader `silver_proxy_energy` proxy-check families.
@@ -103,7 +103,7 @@ Representative routing:
   checks into a release-readiness report before tag push.
 - `elf_inspect (validation)()` audits the motor subset specifically: 452 cases
   across 37 public motor families, current quality-label coverage, validation
-  depth gaps, and radia-motor/radia-ngsolve strengthening targets such as
+  depth gaps, and radia-motor strengthening targets such as
   back-EMF, cogging torque, Ld/Lq, MTPA, slip loss, and reluctance torque.
 
 For these compact public examples, `.meg` files are generated as small ASCII
@@ -158,7 +158,7 @@ Current families:
   and numeric transformer-coupling validation decks
 - `application/numeric_validation_anchors_10/`: 10 compact numeric anchor
   examples for current scaling, sign reversal, distance decay, symmetry, and
-  cancellation checks using ELF `FLUM` and NGSolve proxy invariants
+  cancellation checks using ELF `FLUM` and independent proxy invariants
 - `application/numeric_flum_law_64/`: 64 numeric FLUM-law examples validating
   magnetic flux linkage against current, turns, sign, distance, symmetry,
   superposition, and cancellation invariants

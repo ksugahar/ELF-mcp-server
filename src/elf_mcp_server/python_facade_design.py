@@ -66,16 +66,16 @@ def build_meg_generation_plan(
     )
     if complexity == "high" or wants_3d:
         primary = "iemesh"
-        alternatives = (["cubit_to_meg", "netgen_2d", "llm_2d_template"] if wants_simple_2d
-                        else ["cubit_to_meg", "netgen_2d"])
+        alternatives = (["cubit_to_meg", "external_2d_mesher", "llm_2d_template"] if wants_simple_2d
+                        else ["cubit_to_meg", "external_2d_mesher"])
     elif wants_simple_2d and complexity in {"low", "template", "simple"}:
         primary = "llm_2d_template"
-        alternatives = ["netgen_2d", "iemesh", "cubit_to_meg"]
+        alternatives = ["external_2d_mesher", "iemesh", "cubit_to_meg"]
     elif wants_simple_2d:
-        primary = "netgen_2d"
+        primary = "external_2d_mesher"
         alternatives = ["llm_2d_template", "iemesh", "cubit_to_meg"]
     else:
-        primary = "netgen_2d"
+        primary = "external_2d_mesher"
         alternatives = ["iemesh", "cubit_to_meg", "llm_2d_template"]
 
     strategy_details = {
@@ -97,7 +97,7 @@ def build_meg_generation_plan(
                 ".meg written by cubit_to_meg plus paired .mai lint",
             ],
         },
-        "netgen_2d": {
+        "external_2d_mesher": {
             "strength": "deterministic 2D meshing for motor cross-sections and polygonal templates",
             "minimum_contract": [
                 "2D region polygons",
@@ -112,7 +112,7 @@ def build_meg_generation_plan(
                 "typed 2D template schema",
                 "bounded dimensions and units",
                 "region overlap/gap checks",
-                "Netgen or equivalent deterministic remesh before validation claim",
+                "deterministic remesh with a 2D mesher before validation claim",
             ],
         },
     }

@@ -377,7 +377,7 @@ def lint_pm_demag_step_contract(mai_text: str) -> dict[str, Any]:
             "step 2: field/temperature removed and recoil remanence ratio inherited",
             "HBRM supplies recoil_mu and Bmax for the B-H curve",
             "HBCN maps material id and step to the B-H curve used by that step",
-            "map steps 0/1/2 to radia-ngsolve pm_recoil_demag_step_summary before claiming recovery",
+            "map steps 0/1/2 to radia pm_recoil_demag_step_summary before claiming recovery",
         ],
         "issues": issues,
     }

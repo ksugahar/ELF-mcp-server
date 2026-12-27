@@ -1,6 +1,6 @@
 USE  MAGIC  3.50
 * Numeric magnetic-circuit anchor nmc034: core depth sweep 14.
-* Evaluation quantities: FLUM flux linkage, pickup coupling, co-energy W = 1/2 sum(I_i Phi_i), and NGSolve magnetic-circuit proxy.
+* Evaluation quantities: FLUM flux linkage, pickup coupling, co-energy W = 1/2 sum(I_i Phi_i), and independent magnetic-circuit proxy.
 * Validation laws: B-H slope, air-gap reluctance, core area/depth, current and turn scaling, mirror symmetry, return-yoke continuity, and add/cancel bias checks.
 
 PRE

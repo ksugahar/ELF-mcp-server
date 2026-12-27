@@ -807,7 +807,7 @@ def _cross_validation_methods_for_checks(checks: list[str]) -> list[dict[str, st
 
 
 def _has_independent_cross_validation(checks: list[str]) -> bool:
-    return any(check.startswith("ngsolve_") for check in checks)
+    return any(check.startswith("independent_") for check in checks)
 
 
 def _build_cross_validation_gates(summary: dict[str, Any]) -> list[dict[str, str]]:
@@ -819,7 +819,7 @@ def _build_cross_validation_gates(summary: dict[str, Any]) -> list[dict[str, str
             gaps["families_without_independent_cross_validation"] == 0,
             (
                 f"{summary['families_with_independent_cross_validation']} "
-                f"of {summary['total_families']} families include an independent NGSolve check"
+                f"of {summary['total_families']} families include an independent check"
             ),
         ),
         _public_gate(
@@ -827,23 +827,23 @@ def _build_cross_validation_gates(summary: dict[str, Any]) -> list[dict[str, str
             gaps["cases_without_independent_cross_validation"] == 0,
             (
                 f"{summary['cases_with_independent_cross_validation']} "
-                f"of {summary['total_cases']} cases include an independent NGSolve check"
+                f"of {summary['total_cases']} cases include an independent check"
             ),
         ),
         _public_gate(
             "gold_families_have_dual_invariant_validation",
             gaps["gold_families_without_dual_invariants"] == 0,
             (
-                f"{method_counts.get('ngsolve_numeric_invariants_passed', {}).get('cases', 0)} "
-                "gold cases have NGSolve numeric invariants"
+                f"{method_counts.get('independent_numeric_invariants_passed', {}).get('cases', 0)} "
+                "gold cases have independent numeric invariants"
             ),
         ),
         _public_gate(
             "silver_families_have_proxy_energy_cross_validation",
             gaps["silver_families_without_proxy_energy"] == 0,
             (
-                f"{method_counts.get('ngsolve_proxy_energy_positive', {}).get('cases', 0)} "
-                "silver cases have NGSolve proxy-energy checks"
+                f"{method_counts.get('independent_proxy_energy_positive', {}).get('cases', 0)} "
+                "silver cases have independent proxy-energy checks"
             ),
         ),
         _public_gate(
@@ -904,13 +904,13 @@ def build_cross_validation_summary(
             bucket["cases"] += cases
 
         has_dual_gold = (
-            entry.get("validation_level") == "ngsolve_numeric_invariant"
+            entry.get("validation_level") == "independent_numeric_invariant"
             and "analytic_flux_invariants_passed" in checks
-            and "ngsolve_numeric_invariants_passed" in checks
+            and "independent_numeric_invariants_passed" in checks
         )
         has_silver_proxy = (
-            entry.get("validation_level") == "ngsolve_proxy_energy"
-            and "ngsolve_proxy_energy_positive" in checks
+            entry.get("validation_level") == "independent_proxy_energy"
+            and "independent_proxy_energy_positive" in checks
         )
         if not independent or not quantity_keys:
             gap_rows.append(
@@ -921,7 +921,7 @@ def build_cross_validation_summary(
                     "missing": [
                         name
                         for name, condition in (
-                            ("independent_ngsolve_cross_validation", independent),
+                            ("independent_cross_validation", independent),
                             ("physical_quantity_mapping", bool(quantity_keys)),
                         )
                         if not condition
@@ -934,7 +934,7 @@ def build_cross_validation_summary(
                     "family": fam,
                     "cases": cases,
                     "quantity_keys": quantity_keys,
-                    "current_cross_validation": "ngsolve_proxy_energy_positive",
+                    "current_cross_validation": "independent_proxy_energy_positive",
                     "quality_label": quality["label"],
                     "possible_upgrade": (
                         "Add a family-specific public numeric invariant only when "
@@ -976,17 +976,17 @@ def build_cross_validation_summary(
     global_gold_without_dual = [
         fam
         for fam, entry in all_manifest_families.items()
-        if entry.get("validation_level") == "ngsolve_numeric_invariant"
+        if entry.get("validation_level") == "independent_numeric_invariant"
         and not (
             "analytic_flux_invariants_passed" in entry.get("checks", [])
-            and "ngsolve_numeric_invariants_passed" in entry.get("checks", [])
+            and "independent_numeric_invariants_passed" in entry.get("checks", [])
         )
     ]
     global_silver_without_proxy = [
         fam
         for fam, entry in all_manifest_families.items()
-        if entry.get("validation_level") == "ngsolve_proxy_energy"
-        and "ngsolve_proxy_energy_positive" not in entry.get("checks", [])
+        if entry.get("validation_level") == "independent_proxy_energy"
+        and "independent_proxy_energy_positive" not in entry.get("checks", [])
     ]
     gaps = {
         "families_without_independent_cross_validation": len(global_missing_independent),
@@ -1015,9 +1015,9 @@ def build_cross_validation_summary(
         "level_filter": level or "",
         "limitations": [
             "This public audit records validation contracts and categories, not solver outputs.",
-            "No family is treated as publication-ready unless it has an independent NGSolve cross-check.",
+            "No family is treated as publication-ready unless it has an independent cross-check.",
             "Silver proxy-energy families are cross-validated but are not full absolute field, force, torque, or loss agreement claims.",
-            "Gold numeric-invariant families add public FLUM-derived invariants and independent NGSolve proxy invariants.",
+            "Gold numeric-invariant families add public FLUM-derived invariants and independent proxy invariants.",
         ],
     }
     if include_gates and not family_filter and not level_filter:
@@ -1292,7 +1292,7 @@ def _build_observable_contract_gates(summary: dict[str, Any]) -> list[dict[str, 
             summary["families_without_independent_cross_validation"] == 0,
             (
                 f"{summary['enhanced_family_count'] - summary['families_without_independent_cross_validation']} "
-                f"of {summary['enhanced_family_count']} enhanced families retain independent NGSolve checks"
+                f"of {summary['enhanced_family_count']} enhanced families retain independent checks"
             ),
         ),
     ]

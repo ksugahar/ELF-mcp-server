@@ -13,39 +13,39 @@ VALIDATION_LEVEL_DESCRIPTIONS = {
     "static_input_contract": (
         "Public input-pair presence, syntax, and forbidden-marker checks passed."
     ),
-    "ngsolve_proxy_energy": (
-        "Public input-contract checks and an independent NGSolve proxy-field "
+    "independent_proxy_energy": (
+        "Public input-contract checks and an independent proxy-field "
         "energy sanity check passed."
     ),
-    "ngsolve_numeric_invariant": (
-        "Analytic FLUM-contract invariants and independent NGSolve proxy "
+    "independent_numeric_invariant": (
+        "Analytic FLUM-contract invariants and independent proxy "
         "invariants passed for numeric anchor cases."
     ),
 }
 
 VALIDATION_LEVEL_ORDER = (
-    "ngsolve_numeric_invariant",
-    "ngsolve_proxy_energy",
+    "independent_numeric_invariant",
+    "independent_proxy_energy",
     "static_input_contract",
 )
 
 VALIDATION_LIMITATIONS = (
     "The public package bundles input decks and validation metadata only; "
     "solver outputs, regression logs, private paths, and provenance are not bundled.",
-    "`ngsolve_proxy_energy` is a broad independent proxy-field gate for deck "
+    "`independent_proxy_energy` is a broad independent proxy-field gate for deck "
     "sanity, not a full absolute field/force/torque/loss agreement suite.",
-    "`ngsolve_numeric_invariant` is used for numeric anchor families where "
+    "`independent_numeric_invariant` is used for numeric anchor families where "
     "analytic FLUM-contract flux, energy, force/torque-gradient, AC-loss, "
-    "magnetic-circuit, and permanent-magnet invariants and NGSolve proxy "
+    "magnetic-circuit, and permanent-magnet invariants and independent proxy "
     "invariants are both checked.",
 )
 
 QUALITY_LABELS = {
-    "ngsolve_numeric_invariant": {
+    "independent_numeric_invariant": {
         "label": "gold_numeric_invariant",
         "display": "Gold numeric invariant",
         "meaning": (
-            "Analytic FLUM-contract laws and independent NGSolve proxy "
+            "Analytic FLUM-contract laws and independent proxy "
             "invariants both passed for this family."
         ),
         "recommended_use": (
@@ -53,11 +53,11 @@ QUALITY_LABELS = {
             "physical quantity should be evaluated or how a law should scale."
         ),
     },
-    "ngsolve_proxy_energy": {
+    "independent_proxy_energy": {
         "label": "silver_proxy_energy",
         "display": "Silver proxy energy",
         "meaning": (
-            "Public input-contract checks and an independent NGSolve "
+            "Public input-contract checks and an independent "
             "proxy-field energy sanity gate was positive."
         ),
         "recommended_use": (
@@ -77,7 +77,7 @@ ENHANCED_OBSERVABLE_CONTRACT_LABEL = {
     "label": "silver_observable_contract",
     "display": "Silver observable contract",
     "meaning": (
-        "Public input-contract and independent NGSolve proxy-energy checks "
+        "Public input-contract and independent proxy-energy checks "
         "passed, and the decks expose the expected FLUM/OHM2/FREQ/"
         "HBRM/HBCU observable contract for their physical quantity."
     ),
@@ -89,9 +89,9 @@ ENHANCED_OBSERVABLE_CONTRACT_LABEL = {
 }
 
 QUALITY_LABEL_DEFINITIONS = {
-    "gold_numeric_invariant": QUALITY_LABELS["ngsolve_numeric_invariant"],
+    "gold_numeric_invariant": QUALITY_LABELS["independent_numeric_invariant"],
     ENHANCED_OBSERVABLE_CONTRACT_LABEL["label"]: ENHANCED_OBSERVABLE_CONTRACT_LABEL,
-    "silver_proxy_energy": QUALITY_LABELS["ngsolve_proxy_energy"],
+    "silver_proxy_energy": QUALITY_LABELS["independent_proxy_energy"],
     "bronze_input_contract": QUALITY_LABELS["static_input_contract"],
 }
 
@@ -231,21 +231,21 @@ GOLD_PHYSICS_ANCHORS = (
 )
 
 CROSS_VALIDATION_METHODS: dict[str, dict[str, str]] = {
-    "ngsolve_proxy_energy_positive": {
-        "display": "NGSolve proxy-field energy",
+    "independent_proxy_energy_positive": {
+        "display": "Independent proxy-field energy",
         "strength": "silver_proxy_cross_check",
         "public_observable": "positive proxy magnetic energy from public deck geometry classes",
         "meaning": (
-            "Independent NGSolve proxy-field energy sanity check passed for "
+            "Independent proxy-field energy sanity check passed for "
             "the public authoring pattern."
         ),
     },
-    "ngsolve_numeric_invariants_passed": {
-        "display": "NGSolve numeric invariant",
+    "independent_numeric_invariants_passed": {
+        "display": "Independent numeric invariant",
         "strength": "gold_independent_invariant",
         "public_observable": "dimensionless trend or sign invariant from an OSS reference model",
         "meaning": (
-            "Independent NGSolve proxy invariants passed for the public "
+            "Independent proxy invariants passed for the public "
             "numeric validation law."
         ),
     },
@@ -599,7 +599,7 @@ FAMILY_META = {
             "amp1",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for accelerator corrector magnet decks with main dipole coils, trim-correction coils, aperture pickup, and static FLUM.",
     },
@@ -618,7 +618,7 @@ FAMILY_META = {
             "mcl8t",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for induction-heating susceptor decks with nested conducting workpieces, OHM2 contrast, AC coils, and FLUM pickup.",
     },
@@ -637,7 +637,7 @@ FAMILY_META = {
             "ohm2",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for MRI gradient sequence decks with bipolar coils, split eddy-current shields, OHM2, FREQ, and FLUM pickup.",
     },
@@ -657,7 +657,7 @@ FAMILY_META = {
             "amp1",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for transformer leakage-flux decks with gapped cores, primary/secondary coils, leakage pickup coils, and FLUM.",
     },
@@ -677,7 +677,7 @@ FAMILY_META = {
             "mcl8t",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for WPT decks with primary/secondary pad offset, conducting shield plates, AC MOMC/FREQ setup, and FLUM pickup.",
     },
@@ -697,7 +697,7 @@ FAMILY_META = {
             "hbcn",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for axial-flux PM motor decks with dual axial yokes, face magnets, central stator coils, skew offsets, and FLUM.",
     },
@@ -717,7 +717,7 @@ FAMILY_META = {
             "hbcn",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for interior permanent-magnet motor decks with buried PM pairs, rotor/stator iron, phase coils, rotor-angle parameters, and FLUM.",
     },
@@ -738,7 +738,7 @@ FAMILY_META = {
             "hbcn",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for linear PM motor decks with alternating PM tracks, moving three-coil forcers, translator offsets, and FLUM pickup.",
     },
@@ -758,7 +758,7 @@ FAMILY_META = {
             "hbcn",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for stepper motor decks with four stator phases, PM rotor proxies, detent offsets, and FLUM pickup.",
     },
@@ -777,7 +777,7 @@ FAMILY_META = {
             "amp1",
             "flum",
             "loop13",
-            "ngsolve-crossval",
+            "independent-crossval",
         ),
         "hint": "Use for wound-field synchronous motor decks with DC rotor field coils, stator phase coils, soft iron, and FLUM pickup.",
     },
@@ -943,8 +943,8 @@ FAMILY_META.update(
                 "anchor",
                 "validation-level:numeric-invariant",
                 "flum",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "current-scaling",
                 "sign-reversal",
                 "distance-decay",
@@ -952,7 +952,7 @@ FAMILY_META.update(
                 "cancellation",
                 "mcl8t",
             ),
-            "hint": "Use for compact validation anchor decks where ELF FLUM invariants and independent NGSolve proxy invariants are both expected to pass.",
+            "hint": "Use for compact validation anchor decks where ELF FLUM invariants and independent proxy invariants are both expected to pass.",
         },
         "application/numeric_flum_law_64": {
             "title": "Numeric FLUM law validation campaign",
@@ -963,8 +963,8 @@ FAMILY_META.update(
                 "flux-linkage",
                 "validation-level:numeric-invariant",
                 "flum",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "current-linearity",
                 "turn-linearity",
                 "sign-reversal",
@@ -988,8 +988,8 @@ FAMILY_META.update(
                 "flux-linkage",
                 "validation-level:numeric-invariant",
                 "flum",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "current-linearity",
                 "turn-scaling",
                 "mutual-inductance",
@@ -1026,12 +1026,12 @@ FAMILY_META.update(
                 "thickness-sweep",
                 "width-sweep",
                 "flum",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "validation-level:numeric-invariant",
                 "mcl8t",
             ),
-            "hint": "Use for MOMC/FREQ/OHM2 AC-loss decks with FLUM checks and NGSolve proxy invariants covering P proportional to I^2 f^2 / rho, distance decay, symmetry, add/cancel, thickness, and width trends.",
+            "hint": "Use for MOMC/FREQ/OHM2 AC-loss decks with FLUM checks and independent proxy invariants covering P proportional to I^2 f^2 / rho, distance decay, symmetry, add/cancel, thickness, and width trends.",
         },
         "application/numeric_magnetic_circuit_100": {
             "title": "Numeric magnetic-circuit and B-H scaling validation campaign",
@@ -1056,12 +1056,12 @@ FAMILY_META.update(
                 "add-cancel",
                 "flum",
                 "co-energy",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "validation-level:numeric-invariant",
                 "mcl8t",
             ),
-            "hint": "Use for MMB8T/HBUN/HBCU magnetic-circuit decks with FLUM and NGSolve proxy checks covering B-H slope, air-gap reluctance, core area/depth, current/turn scaling, return-yoke continuity, and add/cancel bias behavior.",
+            "hint": "Use for MMB8T/HBUN/HBCU magnetic-circuit decks with FLUM and independent proxy checks covering B-H slope, air-gap reluctance, core area/depth, current/turn scaling, return-yoke continuity, and add/cancel bias behavior.",
         },
         "application/numeric_permanent_magnet_100": {
             "title": "Numeric permanent-magnet and magnetization validation campaign",
@@ -1086,12 +1086,12 @@ FAMILY_META.update(
                 "array-count",
                 "pickup-turn-scaling",
                 "flum",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "validation-level:numeric-invariant",
                 "mcl8t",
             ),
-            "hint": "Use for MWL8T/HBRM/HBCN/VEC3 permanent-magnet decks with pickup FLUM and NGSolve proxy checks covering remanence, distance, magnet volume/depth, magnetization angle, polarity reversal, symmetry, add/cancel, array count, and pickup-turn scaling.",
+            "hint": "Use for MWL8T/HBRM/HBCN/VEC3 permanent-magnet decks with pickup FLUM and independent proxy checks covering remanence, distance, magnet volume/depth, magnetization angle, polarity reversal, symmetry, add/cancel, array count, and pickup-turn scaling.",
         },
         "application/numeric_transformer_coupling_100": {
             "title": "Numeric transformer-coupling and turns-ratio validation campaign",
@@ -1118,12 +1118,12 @@ FAMILY_META.update(
                 "buck-boost",
                 "flum",
                 "co-energy",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "validation-level:numeric-invariant",
                 "mcl8t",
             ),
-            "hint": "Use for MMB8T/HBUN/HBCU transformer-coupling decks with primary/secondary FLUM and NGSolve proxy checks covering current/turn scaling, turns ratio, B-H slope, air-gap leakage, span, core area/depth, secondary offset, and buck/boost superposition.",
+            "hint": "Use for MMB8T/HBUN/HBCU transformer-coupling decks with primary/secondary FLUM and independent proxy checks covering current/turn scaling, turns ratio, B-H slope, air-gap leakage, span, core area/depth, secondary offset, and buck/boost superposition.",
         },
         "application/numeric_force_torque_100": {
             "title": "Numeric force and torque-gradient validation campaign",
@@ -1141,8 +1141,8 @@ FAMILY_META.update(
                 "flux-linkage",
                 "validation-level:numeric-invariant",
                 "flum",
-                "ngsolve-crossval",
-                "ngsolve-numeric-invariant",
+                "independent-crossval",
+                "independent-numeric-invariant",
                 "current-square-scaling",
                 "distance-force",
                 "mirror-symmetry",
@@ -1652,12 +1652,12 @@ SAMPLE_ROUTE_RULES = (
     {
         "intent": "Numeric validation anchor",
         "family": "application/numeric_validation_anchors_10",
-        "query": "numeric-validation anchor FLUM NGSolve invariant",
+        "query": "numeric-validation anchor FLUM independent invariant",
         "recipe": "passive_flum_pickup",
         "terms": (
             "numeric validation",
             "validation anchor",
-            "ngsolve invariant",
+            "independent invariant",
             "flux invariant",
             "flum invariant",
             "current scaling",

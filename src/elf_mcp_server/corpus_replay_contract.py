@@ -95,7 +95,7 @@ def corpus_replay_contract_gate(summary_json: str) -> dict:
         }
         and sum(int(value) for value in role_counts.values()) == case_count,
         "electrostatic_successor_route_is_not_eddy_current": int(
-            route_counts.get("ngsolve_electrostatics_bem") or 0
+            route_counts.get("independent_electrostatics_bem") or 0
         )
         == int(role_counts.get("electrostatic_charge_and_field") or -1),
         "all_runnable_cases_pass": runnable_count > 0

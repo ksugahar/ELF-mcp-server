@@ -316,8 +316,8 @@ def test_python_facade_schema_lint_and_generation_plan(tmp_path, monkeypatch):
 
 
 
-    ngsolve_runtime = {
-        "schema_version": "elf-ngsolve-runtime-result/v1",
+    independent_runtime = {
+        "schema_version": "elf-independent-runtime-result/v1",
         "results": [
             {"lane": "thermal", "peak_temperature_c": 92.0, "temperature_rise_c": 67.0},
             {"lane": "nvh", "relative_order_separation": 0.25, "order_frequency_hz": 800.0},
@@ -374,14 +374,14 @@ def test_python_facade_schema_lint_and_generation_plan(tmp_path, monkeypatch):
 
 
     plan_2d = build_meg_generation_plan("2D SPM motor cross-section", dimension="2d")
-    assert plan_2d["primary_strategy"] == "netgen_2d"
+    assert plan_2d["primary_strategy"] == "external_2d_mesher"
     assert "llm_2d_template" in plan_2d["alternative_strategies"]
     plan_3d = build_meg_generation_plan("3D WPT shielded coils", dimension="3d")
     assert plan_3d["primary_strategy"] == "iemesh"
 
     template_2d = build_2d_motor_template("spm", pole_pairs=4, stator_slots=48)
     assert template_2d["schema_version"] == "elf-python-2d-motor-template/v1"
-    assert template_2d["meg_generation_path"] == "llm_2d_template_then_netgen_2d_remesh"
+    assert template_2d["meg_generation_path"] == "llm_2d_template_then_external_2d_remesh"
     assert any(feature["name"] == "surface_pm_pole" for feature in template_2d["angular_features"])
     assert any("template is a draft" in rule for rule in template_2d["hard_validation_rules"])
 
@@ -563,57 +563,57 @@ def test_public_sample_decks_are_runnable_inputs_only():
     assert all(v["validation"] == "passed" for v in manifest["families"].values())
     assert all(v["validation_level"] for v in manifest["families"].values())
     levels = {v["validation_level"] for v in manifest["families"].values()}
-    assert levels == {"ngsolve_proxy_energy", "ngsolve_numeric_invariant"}
-    assert "ngsolve_proxy_energy_positive" in manifest["families"][
+    assert levels == {"independent_proxy_energy", "independent_numeric_invariant"}
+    assert "independent_proxy_energy_positive" in manifest["families"][
         "application/motor/wound_field_sync_10"
     ]["checks"]
     numeric_manifest = manifest["families"]["application/numeric_validation_anchors_10"]
-    assert numeric_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert numeric_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in numeric_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in numeric_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in numeric_manifest["checks"]
     flum_law_manifest = manifest["families"]["application/numeric_flum_law_64"]
     assert flum_law_manifest["cases"] == 64
-    assert flum_law_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert flum_law_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in flum_law_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in flum_law_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in flum_law_manifest["checks"]
     inductance_manifest = manifest["families"]["application/numeric_inductance_energy_100"]
     assert inductance_manifest["cases"] == 100
-    assert inductance_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert inductance_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in inductance_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in inductance_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in inductance_manifest["checks"]
     force_manifest = manifest["families"]["application/numeric_force_torque_100"]
     assert force_manifest["cases"] == 100
-    assert force_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert force_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in force_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in force_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in force_manifest["checks"]
     ac_loss_manifest = manifest["families"]["application/numeric_ac_loss_100"]
     assert ac_loss_manifest["cases"] == 100
-    assert ac_loss_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert ac_loss_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in ac_loss_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in ac_loss_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in ac_loss_manifest["checks"]
     magnetic_circuit_manifest = manifest["families"]["application/numeric_magnetic_circuit_100"]
     assert magnetic_circuit_manifest["cases"] == 100
-    assert magnetic_circuit_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert magnetic_circuit_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in magnetic_circuit_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in magnetic_circuit_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in magnetic_circuit_manifest["checks"]
     permanent_magnet_manifest = manifest["families"]["application/numeric_permanent_magnet_100"]
     assert permanent_magnet_manifest["cases"] == 100
-    assert permanent_magnet_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert permanent_magnet_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in permanent_magnet_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in permanent_magnet_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in permanent_magnet_manifest["checks"]
     transformer_coupling_manifest = manifest["families"]["application/numeric_transformer_coupling_100"]
     assert transformer_coupling_manifest["cases"] == 100
-    assert transformer_coupling_manifest["validation_level"] == "ngsolve_numeric_invariant"
+    assert transformer_coupling_manifest["validation_level"] == "independent_numeric_invariant"
     assert "analytic_flux_invariants_passed" in transformer_coupling_manifest["checks"]
-    assert "ngsolve_numeric_invariants_passed" in transformer_coupling_manifest["checks"]
+    assert "independent_numeric_invariants_passed" in transformer_coupling_manifest["checks"]
     validation_summary = build_validation_summary()
     assert validation_summary["total_cases"] == 1360
     assert validation_summary["total_input_files"] == 2720
     assert validation_summary["total_families"] == 48
-    assert validation_summary["level_counts"]["ngsolve_proxy_energy"]["families"] == 40
-    assert validation_summary["level_counts"]["ngsolve_proxy_energy"]["cases"] == 686
-    assert validation_summary["level_counts"]["ngsolve_numeric_invariant"]["families"] == 8
-    assert validation_summary["level_counts"]["ngsolve_numeric_invariant"]["cases"] == 674
+    assert validation_summary["level_counts"]["independent_proxy_energy"]["families"] == 40
+    assert validation_summary["level_counts"]["independent_proxy_energy"]["cases"] == 686
+    assert validation_summary["level_counts"]["independent_numeric_invariant"]["families"] == 8
+    assert validation_summary["level_counts"]["independent_numeric_invariant"]["cases"] == 674
     publication_batches = build_publication_batch_summary()
     assert publication_batches["checkpoint_size"] == 100
     assert publication_batches["total_cases"] == 1360
@@ -624,7 +624,7 @@ def test_public_sample_decks_are_runnable_inputs_only():
     assert publication_batches["additional_cases_needed_for_next_100_case_checkpoint"] == 40
     validation_text = format_validation_summary(validation_summary)
     assert "1360 cases" in validation_text
-    assert "ngsolve_proxy_energy" in validation_text
+    assert "independent_proxy_energy" in validation_text
     assert "not a full absolute field/force/torque/loss agreement suite" in validation_text
     assert "100-case publication checkpoints" in validation_text
     assert "40 additional validated cases would make the next optional increment" in validation_text
@@ -696,12 +696,12 @@ def test_public_sample_decks_are_runnable_inputs_only():
     )
     assert cross_validation_summary["gaps"]["families_without_independent_cross_validation"] == 0
     assert cross_validation_summary["gaps"]["cases_without_independent_cross_validation"] == 0
-    assert cross_validation_summary["method_counts"]["ngsolve_proxy_energy_positive"]["cases"] == 686
-    assert cross_validation_summary["method_counts"]["ngsolve_numeric_invariants_passed"]["cases"] == 674
+    assert cross_validation_summary["method_counts"]["independent_proxy_energy_positive"]["cases"] == 686
+    assert cross_validation_summary["method_counts"]["independent_numeric_invariants_passed"]["cases"] == 674
     assert cross_validation_summary["method_counts"]["analytic_flux_invariants_passed"]["cases"] == 674
     cross_validation_text = format_cross_validation_summary(cross_validation_summary)
     assert "Cross-Validation Gates (PASS)" in cross_validation_text
-    assert "No family is missing independent NGSolve cross-validation" in cross_validation_text
+    assert "No family is missing independent cross-validation" in cross_validation_text
     assert "Silver-To-Gold Upgrade Candidates" in cross_validation_text
     duplicate_audit = build_duplicate_audit()
     assert duplicate_audit["audit_gate_status"] == "PASS"
@@ -802,7 +802,7 @@ def test_public_sample_decks_are_runnable_inputs_only():
     assert motor_readiness["motor_families"] == 17
     assert motor_readiness["quality_counts"]["silver_observable_contract"] == 9
     assert motor_readiness["quality_counts"]["silver_proxy_energy"] == 8
-    assert motor_readiness["validation_counts"]["ngsolve_proxy_energy"] == 17
+    assert motor_readiness["validation_counts"]["independent_proxy_energy"] == 17
     assert motor_readiness["gold_numeric_motor_families"] == 0
     assert any(
         gate["gate"] == "motor_gold_numeric_anchors" and gate["status"] == "WARN"
@@ -834,7 +834,7 @@ def test_public_sample_decks_are_runnable_inputs_only():
     )
     assert matrix_summary["selected_family_count"] == matrix_summary["total_families"]
     assert matrix_summary["quantities"]["transformer_coupling"]["gold_cases"] == 100
-    assert "ngsolve_numeric_invariants_passed" in matrix_summary["quantities"]["transformer_coupling"]["validation_methods"]
+    assert "independent_numeric_invariants_passed" in matrix_summary["quantities"]["transformer_coupling"]["validation_methods"]
     matrix_text = format_validation_matrix(matrix_summary)
     assert "Validation Matrix Gates (PASS)" in matrix_text
     assert "transformer_coupling" in matrix_text

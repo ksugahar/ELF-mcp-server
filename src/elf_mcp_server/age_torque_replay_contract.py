@@ -1,4 +1,4 @@
-"""Metadata-only contract for a rotating torque replay against NGSolve+AGE."""
+"""Metadata-only contract for a rotating torque replay against an independent air-gap-element solver."""
 
 from __future__ import annotations
 
@@ -64,8 +64,8 @@ def age_torque_replay_contract_gate(summary_json: str) -> dict[str, object]:
             str(source.get("solver_version") or "").strip()
         )
         and bool(str(source.get("executed_at_utc") or "").strip()),
-        "replacement_is_executed_same_identity_ngsolve_age": replacement.get("lane_id")
-        == "ngsolve_age"
+        "replacement_is_executed_same_identity_independent_age": replacement.get("lane_id")
+        == "independent_age"
         and replacement.get("solver_ready") is True
         and replacement.get("executed") is True
         and replacement.get("discretization_converged") is True
@@ -93,7 +93,7 @@ def age_torque_replay_contract_gate(summary_json: str) -> dict[str, object]:
         "status": "verified_partial" if ok else "needs_attention",
         "checks": checks,
         "issues": [name for name, passed in checks.items() if not passed],
-        "ngsolve_age_torque_route_verified": ok,
+        "independent_age_torque_route_verified": ok,
         "research_lab_retirement_ready": False,
         "notes": [
             "The public contract records hashes, convergence, balance, and scope only.",

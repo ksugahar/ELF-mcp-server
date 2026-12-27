@@ -1,6 +1,6 @@
 USE  MAGIC  3.50
 * Numeric transformer-coupling anchor ntc077: core depth coupling sweep 22.
-* Evaluation quantities: primary/secondary FLUM, apparent turns ratio, leakage pickup, co-energy, and NGSolve transformer proxy.
+* Evaluation quantities: primary/secondary FLUM, apparent turns ratio, leakage pickup, co-energy, and independent transformer proxy.
 * Validation laws: current/turn scaling, core B-H slope, air-gap leakage, span, core area/depth, secondary offset symmetry, and buck/boost superposition.
 
 PRE

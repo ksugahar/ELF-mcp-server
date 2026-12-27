@@ -144,7 +144,7 @@ def quality_label_for_family(family: str) -> dict[str, str]:
     """Return public quality label metadata for one sample family."""
     validation = get_family_validation(family)
     if (
-        validation.get("validation_level") == "ngsolve_proxy_energy"
+        validation.get("validation_level") == "independent_proxy_energy"
         and family_has_observable_contract(family)
     ):
         return dict(ENHANCED_OBSERVABLE_CONTRACT_LABEL)

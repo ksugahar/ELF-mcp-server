@@ -17,7 +17,7 @@
       "case_start": 1,
       "case_end": 100,
       "validation_level_counts": {
-        "ngsolve_proxy_energy": 100
+        "independent_proxy_energy": 100
       },
       "family_counts": {
         "application/accelerator_corrector_10": 10,
@@ -142,7 +142,7 @@
       "case_start": 101,
       "case_end": 200,
       "validation_level_counts": {
-        "ngsolve_proxy_energy": 100
+        "independent_proxy_energy": 100
       },
       "family_counts": {
         "application/magnetic_separator_10": 10,
@@ -264,7 +264,7 @@
       "case_start": 201,
       "case_end": 300,
       "validation_level_counts": {
-        "ngsolve_proxy_energy": 100
+        "independent_proxy_energy": 100
       },
       "family_counts": {
         "application/motor/pm_cosine_pickup_72": 32,
@@ -381,7 +381,7 @@
       "case_start": 301,
       "case_end": 400,
       "validation_level_counts": {
-        "ngsolve_proxy_energy": 100
+        "independent_proxy_energy": 100
       },
       "family_counts": {
         "application/motor/pm_square_2pole_pickup_100": 32,
@@ -499,7 +499,7 @@
       "case_start": 401,
       "case_end": 500,
       "validation_level_counts": {
-        "ngsolve_proxy_energy": 100
+        "independent_proxy_energy": 100
       },
       "family_counts": {
         "application/motor/pm_square_6pole_pickup_72": 64,
@@ -617,7 +617,7 @@
       "case_start": 501,
       "case_end": 600,
       "validation_level_counts": {
-        "ngsolve_proxy_energy": 100
+        "independent_proxy_energy": 100
       },
       "family_counts": {
         "application/motor/reluctance_motor_10": 2,
@@ -743,8 +743,8 @@
       "case_start": 601,
       "case_end": 700,
       "validation_level_counts": {
-        "ngsolve_numeric_invariant": 96,
-        "ngsolve_proxy_energy": 4
+        "independent_numeric_invariant": 96,
+        "independent_proxy_energy": 4
       },
       "family_counts": {
         "application/ndt_eddy_probe_10": 4,
@@ -861,7 +861,7 @@
       "case_start": 701,
       "case_end": 800,
       "validation_level_counts": {
-        "ngsolve_numeric_invariant": 100
+        "independent_numeric_invariant": 100
       },
       "family_counts": {
         "application/numeric_ac_loss_100": 4,
@@ -979,7 +979,7 @@
       "case_start": 801,
       "case_end": 900,
       "validation_level_counts": {
-        "ngsolve_numeric_invariant": 100
+        "independent_numeric_invariant": 100
       },
       "family_counts": {
         "application/numeric_force_torque_100": 68,
@@ -1096,7 +1096,7 @@
       "case_start": 901,
       "case_end": 1000,
       "validation_level_counts": {
-        "ngsolve_numeric_invariant": 100
+        "independent_numeric_invariant": 100
       },
       "family_counts": {
         "application/numeric_inductance_energy_100": 68,
@@ -1213,7 +1213,7 @@
       "case_start": 1001,
       "case_end": 1100,
       "validation_level_counts": {
-        "ngsolve_numeric_invariant": 100
+        "independent_numeric_invariant": 100
       },
       "family_counts": {
         "application/numeric_magnetic_circuit_100": 68,
@@ -1330,7 +1330,7 @@
       "case_start": 1101,
       "case_end": 1200,
       "validation_level_counts": {
-        "ngsolve_numeric_invariant": 100
+        "independent_numeric_invariant": 100
       },
       "family_counts": {
         "application/numeric_permanent_magnet_100": 68,
@@ -1447,8 +1447,8 @@
       "case_start": 1201,
       "case_end": 1300,
       "validation_level_counts": {
-        "ngsolve_numeric_invariant": 78,
-        "ngsolve_proxy_energy": 22
+        "independent_numeric_invariant": 78,
+        "independent_proxy_energy": 22
       },
       "family_counts": {
         "application/numeric_transformer_coupling_100": 68,
@@ -1567,7 +1567,7 @@
       "case_start": 1301,
       "case_end": 1360,
       "validation_level_counts": {
-        "ngsolve_proxy_energy": 60
+        "independent_proxy_energy": 60
       },
       "family_counts": {
         "application/transformer_leakage_10": 10,

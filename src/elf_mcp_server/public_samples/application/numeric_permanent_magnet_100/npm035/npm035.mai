@@ -1,6 +1,6 @@
 USE  MAGIC  3.50
 * Numeric permanent-magnet anchor npm035: magnet depth sweep 12.
-* Evaluation quantities: pickup FLUM flux linkage and NGSolve permanent-magnet proxy coupling.
+* Evaluation quantities: pickup FLUM flux linkage and independent permanent-magnet proxy coupling.
 * Validation laws: remanence scaling, distance decay, magnet volume/depth, angle cosine, polarity reversal, mirror/lateral symmetry, array count, add/cancel, and pickup-turn scaling.
 
 PRE
