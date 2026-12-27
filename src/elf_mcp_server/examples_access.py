@@ -14,6 +14,7 @@ from functools import lru_cache
 from typing import Any
 
 from .guards import bounded_int
+from .search_terms import rank, snippet
 from .public_corpus import EXAMPLES
 
 
@@ -66,7 +67,7 @@ def search_examples(
 ) -> list[dict[str, Any]]:
     """Substring-search across all example file text (case-insensitive).
 
-    Multiple keywords (space-separated) require ALL to match (AND).
+    English or Japanese words; files with all of them come first.
 
     Args:
         query: Search keywords (e.g. "MOMC FREQ", "OHM2 MAB", "HBA1").
@@ -79,42 +80,23 @@ def search_examples(
     """
     top_k = bounded_int(top_k, name="top_k", minimum=1, maximum=100)
     dump = load_examples_dump()
-    keywords = [k.strip() for k in query.split() if k.strip()]
-    if not keywords:
-        return []
-    s = solver.upper() if solver else None
-    e = ext.lower().lstrip(".") if ext else None
-
-    hits = []
-    for path, meta in dump.items():
-        if s and meta.get("solver", "") != s:
-            continue
-        if e and meta.get("ext", "") != e:
-            continue
-        text = meta.get("text", "")
-        text_lower = text.lower()
-        scores = [text_lower.count(kw.lower()) for kw in keywords]
-        if not all(sc > 0 for sc in scores):
-            continue
-        score = sum(scores)
-        first_pos = text_lower.find(keywords[0].lower())
-        snip_start = max(0, first_pos - 80)
-        snip_end = min(len(text), first_pos + 220)
-        snippet = text[snip_start:snip_end].replace("\n", " | ").strip()
-        if snip_start > 0:
-            snippet = "..." + snippet
-        if snip_end < len(text):
-            snippet = snippet + "..."
-        hits.append({
-            "path": path,
-            "solver": meta.get("solver", ""),
-            "category": meta.get("category", ""),
-            "ext": meta.get("ext", ""),
-            "score": score,
-            "snippet": snippet,
-        })
-
-    hits.sort(key=lambda h: -h["score"])
+    rows = [
+        (path, path.lower(), meta.get("text", "").lower())
+        for path, meta in dump.items()
+        if (not solver or meta.get("solver", "") == solver.upper()) and (not ext or meta.get("ext", "") == ext.lower().lstrip("."))
+    ]
+    hits = [
+        {
+            "path": hit.key,
+            "solver": dump[hit.key].get("solver", ""),
+            "category": dump[hit.key].get("category", ""),
+            "ext": dump[hit.key].get("ext", ""),
+            "score": hit.score,
+            "missing": list(hit.missing),
+            "snippet": snippet(dump[hit.key].get("text", ""), 0, " | "),
+        }
+        for hit in rank(query, rows)
+    ]
     return hits[:top_k]
 
 

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .search_terms import rank
+
 
 @dataclass(frozen=True)
 class ElfRecipe:
@@ -297,33 +299,21 @@ def get_recipe(name: str) -> ElfRecipe | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def search_recipes(query: str, top_k: int = 5, tag: str | None = None, solver: str | None = None) -> list[tuple[int, ElfRecipe]]:
-    """Simple keyword search over public-safe recipe fields."""
-    words = [w.lower() for w in query.split() if w.strip()]
-    scored: list[tuple[int, ElfRecipe]] = []
-    for recipe in list_recipes(tag=tag, solver=solver):
-        hay_parts = [
+def search_recipes(query: str, top_k: int = 5, tag: str | None = None, solver: str | None = None) -> list[tuple[float, ElfRecipe]]:
+    """Search recipes in English or Japanese; recipes with every word come first."""
+    recipes = {recipe.name: recipe for recipe in list_recipes(tag=tag, solver=solver)}
+    if not query.strip():
+        return [(1, recipe) for recipe in recipes.values()][: max(1, min(top_k, 20))]
+    rows = [
+        (
             recipe.name,
-            recipe.title,
-            recipe.goal,
-            " ".join(recipe.use_when),
-            " ".join(recipe.tags),
-            " ".join(recipe.elements),
-            " ".join(recipe.pre),
-            " ".join(recipe.sol),
-            " ".join(recipe.outputs),
-            " ".join(recipe.checks),
-            " ".join(recipe.pitfalls),
-        ]
-        hay = " ".join(hay_parts).lower()
-        if words and not all(w in hay for w in words):
-            continue
-        score = sum(hay.count(w) for w in words) if words else 1
-        score += 4 if any(w in recipe.name.lower() for w in words) else 0
-        score += 2 if any(w in " ".join(recipe.tags).lower() for w in words) else 0
-        scored.append((score, recipe))
-    scored.sort(key=lambda item: (-item[0], item[1].name))
-    return scored[: max(1, min(top_k, 20))]
+            " ".join([recipe.name.replace("_", " "), recipe.title, recipe.goal, *recipe.tags]).lower(),
+            " ".join([*recipe.use_when, *recipe.elements, *recipe.pre, *recipe.sol, *recipe.outputs,
+                      *recipe.checks, *recipe.pitfalls]).lower(),
+        )
+        for recipe in recipes.values()
+    ]
+    return [(hit.score, recipes[hit.key]) for hit in rank(query, rows)][: max(1, min(top_k, 20))]
 
 
 def format_recipe_index(recipes: list[ElfRecipe]) -> str:
@@ -390,7 +380,7 @@ def plan_workflow(goal: str) -> str:
     """Return a short workflow plan for a natural-language goal."""
     matches = search_recipes(goal, top_k=4)
     if not matches:
-        return "No matching workflow recipe. Try elf_inspect (search, source recipes) and choose a closer tag."
+        return "No matching workflow recipe; use the guide sections and sample decks of this reply."
 
     primary = matches[0][1]
     ordered = [primary]

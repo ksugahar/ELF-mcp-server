@@ -1,9 +1,11 @@
 """The guide a client reads first, plus the MCP resources and prompt."""
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from .elf_knowledge import get_elf_documentation, list_curated_topics
+from .search_terms import in_english, rank
 
 
 CORE = """\
@@ -24,7 +26,8 @@ CORE = """\
 7. `elf_read_results` - normalized observables (reading files needs `ELF_MCP_RUN_ROOT`, a folder above
    your work directories, in the server environment before it starts); `elf_check_contract` - result consistency.
 
-Batch independent lookups in one `elf_inspect` call.
+Batch independent lookups in one `elf_inspect` call. Start from a goal in Japanese or English with
+`{"kind": "route", "goal": ...}`; search these sections with `{"kind": "search", "source": "guide", "query": ...}`.
 
 ## Rules that cause silent errors
 - A coil's current passes through each coil element's cross section. If one coil side is
@@ -98,6 +101,44 @@ def guide_text(section: str = "") -> str:
     if section in _OWN_SECTIONS:
         return _OWN_SECTIONS[section][1]
     return get_elf_documentation(section)
+
+
+def search_guide(query: str, top_k: int = 10) -> list[dict[str, Any]]:
+    """Search the guide sections; read one with {"kind": "guide", "section": id}."""
+    texts = {key: guide_text(key) for key in sections() if key != "local_definitions"}
+    about = sections()
+    return [
+        {"path": hit.key, "title": about[hit.key], "score": hit.score, "missing": list(hit.missing)}
+        for hit in rank(query, ((key, f"{key.replace('_', ' ')} {about[key]}".lower(), text.lower())
+                                for key, text in texts.items()))
+    ][:top_k]
+
+
+# What the tools return themselves, for goals that name a quantity: (terms, answer, guide section).
+_QUANTITIES = (
+    (("torque", "cogging"), "Torque against rotor angle: elf_run_case(workflow=\"torque_sweep\") returns it from a closed "
+     "MCM surface; the starter for a motor is ready to run.", "analysis_methods"),
+    (("flux-linkage", "flux linkage", "back-emf", "back emf", "induced voltage"),
+     "Flux linkage and induced voltage against angle: elf_run_case(workflow=\"torque_sweep\") with sweep.flux_linkage "
+     "and speed_rpm.", "analysis_methods"),
+    (("force",), "Force: elf_run_case does not return it yet. Add a closed MCM surface and SOL FORT to the deck, run it "
+     "in the ELF product; elf_read_results integrates the FORT block of the .mag into force and torque.", "force_methods"),
+    (("inductance",), "Inductance: no workflow returns it directly yet. Add SOL FIXA with FLUM, run the deck in the ELF "
+     "product, and divide the flux linkage by the current (guide section inductance).", "inductance"),
+    (("loss",), "Loss: no workflow returns it yet. Prepare the SOL MOMC deck here (guide section sinusoidal) and run it in "
+     "the ELF product.", "sinusoidal"),
+    (("field", "electrostatic", "capacitor"), "Field: elf_run_case(workflow=\"mome_fiel\") evaluates SOL FIEL; summarize the "
+     ".mag with elf_read_results. Capacitance is not returned.", ""),
+)
+
+
+def plan_quantities(goal: str) -> dict[str, list[str]]:
+    """How each quantity named in the goal is obtained with these tools, and the sections to read."""
+    text = in_english(goal).lower()
+    named = [(answer, section) for terms, answer, section in _QUANTITIES
+             if any(re.search(rf"(?<![a-z]){term}", text) for term in terms)]
+    ids = [section for _, section in named if section] + [hit["path"] for hit in search_guide(goal, top_k=3)]
+    return {"how_to_get": [answer for answer, _ in named], "guide_sections": list(dict.fromkeys(ids))[:4]}
 
 
 def register_guide(mcp: Any) -> None:

@@ -705,7 +705,7 @@ def suggest_mei_mai_example(goal: str) -> dict[str, Any]:
         return _no_starter("beam", "Charged-particle beam (BEAM)",
                            "solve the fields with MAGIC or ELFIN, then read the guide section beam; BEAM runs in the "
                            "ELF product itself, not through elf_run_case")
-    if any(k in text for k in ("elfin", "静電", "electrostatic", "volt")):
+    if any(k in text for k in ("elfin", "静電", "electrostatic", "volt", "capacitor", "コンデンサ", "電極", "electrode", "電界", "電場")):
         return {
             "kind": "electrostatic",
             "title": "Two disk electrodes, 2 mm apart: starter (ELFIN)",

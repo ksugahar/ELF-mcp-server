@@ -19,7 +19,7 @@ from .guards import (
     ProductTimeout,
     bounded_int,
 )
-from .guide import guide_text, register_guide
+from .guide import guide_text, plan_quantities, register_guide, search_guide
 from .help_access import get_help_file, search_help
 from .launched_run import _directory, launcher_command, read_run, submit_run
 from .mcp_contract import apply_tool_contract, get_client_connection_state
@@ -44,6 +44,7 @@ from .wiki_access import get_wiki_page, search_wiki
 MAX_QUERIES = 20
 Source = Literal["samples", "help", "examples", "recipes", "wiki", "python"]
 _SEARCH = {
+    "guide": search_guide,
     "samples": search_sample_decks,
     "help": search_help,
     "examples": search_examples,
@@ -87,6 +88,8 @@ def _answer(query: dict[str, Any]) -> Any:
             if recipe is None:
                 raise ValueError(f"unknown recipe {identifier!r}")
             return format_recipe(recipe)
+        if source == "guide":
+            return guide_text(identifier)
         if source not in _READ:
             raise ValueError(f"unknown source {source!r}")
         row = _READ[source](identifier, max_chars=max_chars)
@@ -95,7 +98,11 @@ def _answer(query: dict[str, Any]) -> Any:
         return row
     if kind == "route":
         goal = _required(query, "goal")
-        return {"plan": plan_workflow(goal), "sample_decks": route_sample_decks(goal, limit=3)}
+        return {
+            **plan_quantities(goal),
+            "plan": plan_workflow(goal),
+            "sample_decks": route_sample_decks(goal, limit=3),
+        }
     if kind == "mesh_route":
         return build_meg_generation_plan(
             _required(query, "goal"),
@@ -136,9 +143,10 @@ def elf_inspect(queries: list[dict[str, Any]]) -> dict:
 
     Each query is an object with a "kind":
       guide      {"section": optional}
-      search     {"query", "source": samples|help|examples|recipes|wiki|python, "top_k"}
+      search     {"query", "source": samples|guide|help|examples|recipes|wiki|python, "top_k"}
+                 Japanese or English; "missing" lists the words a result does not have
       read       {"id", "source", "max_chars"}   (id as returned by search)
-      route      {"goal"}  -> workflow plan and matching public sample decks
+      route      {"goal"}  -> how to get the quantity, guide sections, plan and sample decks
       mesh_route {"goal", "dimension": 2d|3d|auto}  -> how to build the .meg
       starter    {"goal"}  -> starter .mei/.mai templates (edit before running)
       validation {"family"} -> validation level of a sample-deck family

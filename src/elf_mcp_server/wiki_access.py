@@ -14,6 +14,7 @@ from functools import lru_cache
 from typing import Any
 
 from .guards import bounded_int
+from .search_terms import rank, snippet
 from .public_corpus import WIKI
 
 
@@ -38,33 +39,21 @@ def list_wiki_pages() -> list[dict[str, Any]]:
 def search_wiki(query: str, top_k: int = 10) -> list[dict[str, Any]]:
     top_k = bounded_int(top_k, name="top_k", minimum=1, maximum=100)
     dump = load_wiki_dump()
-    keywords = [k.strip() for k in query.split() if k.strip()]
-    if not keywords:
-        return []
-    hits = []
-    for name, meta in dump.items():
-        text = meta.get("text", "")
-        text_lower = text.lower()
-        scores = [text_lower.count(kw.lower()) for kw in keywords]
-        if not all(s > 0 for s in scores):
-            continue
-        score = sum(scores)
-        first_pos = text_lower.find(keywords[0].lower())
-        snip_start = max(0, first_pos - 80)
-        snip_end = min(len(text), first_pos + 220)
-        snippet = text[snip_start:snip_end].replace("\n", " ").strip()
-        if snip_start > 0:
-            snippet = "..." + snippet
-        if snip_end < len(text):
-            snippet = snippet + "..."
-        hits.append({
-            "name": name,
-            "url": meta.get("url", ""),
-            "title": meta.get("title", ""),
-            "score": score,
-            "snippet": snippet,
-        })
-    hits.sort(key=lambda h: -h["score"])
+    rows = [
+        (path, f"{path} {meta.get('title', '')}".lower(), meta.get("text", "").lower())
+        for path, meta in dump.items()
+    ]
+    hits = [
+        {
+            "name": hit.key,
+            "url": dump[hit.key].get("url", ""),
+            "title": dump[hit.key].get("title", ""),
+            "score": hit.score,
+            "missing": list(hit.missing),
+            "snippet": snippet(dump[hit.key].get("text", ""), 0, " "),
+        }
+        for hit in rank(query, rows)
+    ]
     return hits[:top_k]
 
 

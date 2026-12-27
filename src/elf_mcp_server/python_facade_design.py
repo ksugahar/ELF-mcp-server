@@ -5,6 +5,7 @@ from __future__ import annotations
 from math import pi
 from typing import Any, Mapping, Sequence
 
+from .search_terms import in_english
 from .python_facade_base import (
     _infer_motor_type,
 )
@@ -26,7 +27,7 @@ def build_meg_generation_plan(
     geometry_complexity: str = "auto",
 ) -> dict[str, Any]:
     """Plan a public-safe .meg generation path without running a mesher."""
-    goal_l = goal.lower()
+    goal_l = in_english(goal).lower()
     dim = dimension.strip().lower() or "auto"
     complexity = geometry_complexity.strip().lower() or "auto"
     wants_3d = dim in {"3d", "solid"} or any(

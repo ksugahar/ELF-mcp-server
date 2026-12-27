@@ -9,6 +9,7 @@ import json
 import re
 from typing import Any
 from .guards import bounded_int
+from .search_terms import in_english, rank
 
 from .sample_decks_data import (
     ENHANCED_OBSERVABLE_CONTRACT_FAMILIES,
@@ -238,52 +239,49 @@ def list_sample_decks(family: str | None = None, case: str | None = None, ext: s
     return sorted(out, key=lambda d: d["path"])
 
 
-def search_sample_decks(query: str, top_k: int = 10, ext: str | None = None) -> list[dict[str, Any]]:
-    """Substring-search public sample deck text and paths."""
-    top_k = bounded_int(top_k, name="top_k", minimum=1, maximum=100)
-    keywords = [k.strip() for k in query.split() if k.strip()]
-    if not keywords:
-        return []
-    e = ext.lower().lstrip(".") if ext else None
-    hits = []
+@lru_cache(maxsize=1)
+def _search_documents() -> tuple[tuple[str, str, str], ...]:
+    rows = []
     for deck in load_sample_decks().values():
-        if e and deck.ext != e:
+        meta = _family_meta(deck.family)
+        label = "\n".join([deck.path, meta["title"], " ".join(meta["tags"]), meta["hint"]]).lower()
+        rows.append((deck.path, label, deck.text.lower()))
+    return tuple(rows)
+
+
+def search_sample_decks(query: str, top_k: int = 10, ext: str | None = None) -> list[dict[str, Any]]:
+    """Search sample decks in English or Japanese; best matches first, at most two decks per family.
+
+    ``missing`` lists query words a deck does not have. A query naming one family lists all its decks.
+    """
+    top_k = bounded_int(top_k, name="top_k", minimum=1, maximum=100)
+    decks = load_sample_decks()
+    e = ext.lower().lstrip(".") if ext else None
+    ranked = rank(query, (row for row in _search_documents() if not e or decks[row[0]].ext == e))
+    named = any(deck.family in query for deck in decks.values())
+    per_family: dict[str, int] = {}
+    hits = []
+    for hit in ranked:
+        deck = decks[hit.key]
+        per_family[deck.family] = per_family.get(deck.family, 0) + 1
+        if per_family[deck.family] > 2 and not named:
             continue
         meta = _family_meta(deck.family)
-        haystack = "\n".join(
-            [
-                deck.path,
-                deck.family,
-                meta["title"],
-                " ".join(meta["tags"]),
-                meta["hint"],
-                deck.text,
-            ]
-        )
-        lower = haystack.lower()
-        scores = [lower.count(kw.lower()) for kw in keywords]
-        if not all(score > 0 for score in scores):
-            continue
-        first = lower.find(keywords[0].lower())
-        start = max(0, first - 80)
-        end = min(len(haystack), first + 220)
-        snippet = haystack[start:end].replace("\n", " | ").strip()
-        if start > 0:
-            snippet = "..." + snippet
-        if end < len(haystack):
-            snippet += "..."
         hits.append(
             {
                 "path": deck.path,
                 "family": deck.family,
+                "title": meta["title"],
                 "case": deck.case,
                 "ext": deck.ext,
-                "score": sum(scores),
-                "snippet": snippet,
+                "score": hit.score,
+                "missing": list(hit.missing),
+                "snippet": meta["hint"],
             }
         )
-    hits.sort(key=lambda h: (-h["score"], h["path"]))
-    return hits[:top_k]
+        if len(hits) == top_k:
+            break
+    return hits
 
 
 def _route_score(goal_l: str, words: set[str], rule: dict[str, Any]) -> int:
@@ -303,15 +301,13 @@ def _route_score(goal_l: str, words: set[str], rule: dict[str, Any]) -> int:
 def route_sample_decks(goal: str, limit: int = 5) -> list[dict[str, Any]]:
     """Route a natural-language goal to sample families and follow-up calls."""
     limit = bounded_int(limit, name="limit", minimum=1, maximum=12)
-    goal_l = goal.lower()
+    goal_l = in_english(goal).lower()
     words = set(re.findall(r"[a-z0-9]+", goal_l))
     scored: list[tuple[int, int, dict[str, Any]]] = []
     for index, rule in enumerate(SAMPLE_ROUTE_RULES):
         score = _route_score(goal_l, words, rule)
         if score > 0:
             scored.append((score, index, rule))
-    if not scored:
-        scored = [(1, index, rule) for index, rule in enumerate(SAMPLE_ROUTE_RULES[-1:])]
     scored.sort(key=lambda item: (-item[0], item[1]))
 
     routes: list[dict[str, Any]] = []
@@ -338,9 +334,9 @@ def route_sample_decks(goal: str, limit: int = 5) -> list[dict[str, Any]]:
                 "recipe": rule["recipe"],
                 "representative_decks": examples,
                 "next_calls": [
-                    'elf_inspect (validation)',
-                    'elf_inspect (search, source samples)',
-                    'elf_inspect (read, source recipes)',
+                    f'elf_inspect(queries=[{{"kind": "read", "id": "{examples[0]}"}}])',
+                    f'elf_inspect(queries=[{{"kind": "validation", "family": "{family}"}}])',
+                    f'elf_inspect(queries=[{{"kind": "read", "source": "recipes", "id": "{rule["recipe"]}"}}])',
                 ],
             }
         )
