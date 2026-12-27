@@ -48,22 +48,22 @@ def _result_file(directory: Path, case: str, run_id: str) -> Path:
     return directory / f"{case}.run-{run_id}.json"
 
 
-_SOLVE, _PENDING = 0, 1  # byte of the lock file: one solve at a time; changes of the pending file
+_SOLVE, _PENDING = "run.lock", "run.pending.lock"  # one solve at a time; changes of the pending file
 
 
 @contextlib.contextmanager
-def _locked(directory: Path, case: str, byte: int) -> Iterator[None]:
-    """Hold one byte of <case>.run.lock. The system frees it when the process ends, however it ends."""
-    with open(directory / f"{case}.run.lock", "a+b") as stream:
+def _locked(directory: Path, case: str, kind: str) -> Iterator[None]:
+    """Hold <case>.<kind>. The system frees it when the process ends, however it ends."""
+    with open(directory / f"{case}.{kind}", "a+b") as stream:
         while True:
             try:
                 if os.name == "nt":
                     import msvcrt
-                    stream.seek(byte)
+                    stream.seek(0)
                     msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
                 else:
                     import fcntl
-                    fcntl.lockf(stream, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, byte)
+                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)  # flock, not lockf: also between threads
                 break
             except OSError:
                 time.sleep(0.05)
@@ -71,7 +71,7 @@ def _locked(directory: Path, case: str, byte: int) -> Iterator[None]:
             yield
         finally:
             if os.name == "nt":
-                stream.seek(byte)
+                stream.seek(0)
                 msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
 
 
