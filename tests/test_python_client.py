@@ -276,7 +276,7 @@ def test_suggest_mei_mai_example() -> None:
 
     ax = suggest_mei_mai_example("アキシャルモータを電圧と回転数を指定して解析したい")
     assert ax["kind"] == "motor" and "axial-flux machine needs its own" in ax["notes"]
-    assert "AA(ARCH3," in ax["mei_text"] and ax["sweep"]["stress_mids"] == [9, 10, 11]
+    assert "AA(ARCH3," in ax["mei_text"] and ax["sweep"]["stress_mids"] == [9]
 
     es = suggest_mei_mai_example("ELFIN 静電場")
     assert es["kind"] == "electrostatic"

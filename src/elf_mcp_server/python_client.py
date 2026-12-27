@@ -646,6 +646,9 @@ SPACE
 NB(NAME,MCO,3)
 AA(O,0,0,30)
 AA(DISK,20,4,24)
+NB(NAME,MCM,4)
+AA(O,0,0,10)
+AA(CYLSUR,11,44,5,48,22)
 STOP
 """
 
@@ -685,8 +688,8 @@ def suggest_mei_mai_example(goal: str) -> dict[str, Any]:
                            "The disk MCO 3 at z = 30 mm is the sensor plane; move it and replace the source.")
     if re.search(r"(?a:\b(?:actuators?|solenoids?)\b)|アクチュエ[ー－]?タ|ソレノイド|電磁石", text):
         return _cored_coil("actuator", "Coil with an off-centre iron plunger",
-                           "The plunger sits 10 mm off the coil centre. This deck returns the field; for the force "
-                           "add a closed MCM surface and a SOL FORT block (guide section force_methods).")
+                           "The plunger sits 10 mm off the coil centre. Workflow static with evaluate returns the "
+                           "force on the plunger and the inductance of the coil.")
     if re.search(r"(?a:\b(?:axial|motors?|rpm)\b)|アキシャル|モ[ー－]?タ|回転", text):
         from .case_ir import example_case
         from .case_writers import build_case_files
@@ -725,4 +728,5 @@ def _no_starter(kind: str, title: str, where: str) -> dict[str, Any]:
 def _cored_coil(kind: str, title: str, notes: str) -> dict[str, Any]:
     mai = MaiBuilder("MAGIC").material(1, mu_r=1000).current(2, 5.0, turns=100).sol("FIEL").output("DMEG").build()
     return {"kind": kind, "title": f"{title}: starter (MAGIC)", "mei_text": _CORED_COIL_MEI, "mai_text": mai,
-            "notes": f"Runs with workflow mome_fiel: 100 turns, 5 A, linear iron, lengths in mm. {notes}"}
+            "notes": f"Runs with workflow mome_fiel: 100 turns, 5 A, linear iron, lengths in mm. {notes}",
+            "evaluate": {"stress_mids": [4], "inductance": [{"mid": 2, "amp": 5.0}]}}

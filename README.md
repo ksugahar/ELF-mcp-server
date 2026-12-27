@@ -47,7 +47,7 @@ errors, and an index of sections.
 | `elf_inspect` | Read-only lookups, batched: guide sections, public sample decks, help and example summaries, recipes, mesh-route plans, starter decks, validation levels. |
 | `elf_build_mesh` | Build `<case>.meg`: from a neutral case description (`case`), from IEmesh script text (`mei_text`), or from nodes and element blocks written directly. |
 | `elf_check_case` | Before a run, without executing anything: `.mai`/`.meg` pairing, planned stages, deck lint, demagnetization step contract. |
-| `elf_run_case` | Solve with the installed product in an isolated worker (explicit confirmation): `mome`, `mome_fiel`, or `torque_sweep`. |
+| `elf_run_case` | Solve with the installed product in an isolated worker (explicit confirmation): `mome`, `mome_fiel`, `torque_sweep` or `static` (force and inductance). |
 | `elf_read_results` | Normalized observables from a result payload or directory; `.mag` files are summarized per step, quantity and material. |
 | `elf_check_contract` | Check run-result metadata against a contract; with no gate it lists all of them. |
 
@@ -153,7 +153,7 @@ is solving.
 `workflow="torque_sweep"` solves a MAGIC case once per angle and returns the torque from a
 closed stress surface (MCM) in the air gap. The case needs `ORI1` for the moving materials, one
 `SOL MOME` step (`TIME 0`) and the MCM surface (outward normals; for a rotor in a stator a
-cylinder at mid-gap closed by two discs). The `.mai` is not modified; angles and currents are
+cylinder at mid-gap; `AA(CYLSUR,...)` includes both end discs, so do not add `DISK` ends). The `.mai` is not modified; angles and currents are
 set through `SET_MOV1` and `SET_AMP1`, and the force is read with `GET_FORT`.
 
 The numbers below are the material ids of the packaged example motor (next section), which returns this
@@ -165,7 +165,7 @@ elf_run_case(
     workflow="torque_sweep", confirm_product_execution=True, timeout_seconds=1200,
     sweep={
         "rotor_mids": [1, 2, 3],          # materials turned about their ORI1 axis
-        "stress_mids": [9, 10, 11],        # MCM surface materials
+        "stress_mids": [9],               # MCM surface materials
         "angles_deg": {"start_deg": 0, "stop_deg": 180, "step_deg": 1},   # or an explicit list, max 2000; never beyond stop_deg
         "currents": [                     # optional: amp * cos(pole_pairs*angle - phase_deg - offset_deg)
             {"mid": 6, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": 0},
@@ -180,6 +180,27 @@ The response carries a summary (mean, maximum, minimum with angles) and the torq
 table is also written to `<case>.torque.csv`. Torque is in the model units of the case. On an
 8-pole, 12-slot test motor the result matched an independent script that called the same DLL
 functions to 5e-7. It has not been compared with a reference solver.
+
+### Force and inductance
+
+`workflow="static"` solves a MAGIC case at one position and returns what `evaluate` asks for. The
+actuator starter (`elf_inspect`, kind `starter`) returns this request ready to use:
+
+```text
+elf_run_case(
+    case_directory="<work-copy>", case_name="<case>", workflow="static", confirm_product_execution=True,
+    evaluate={
+        "stress_mids": [4],                       # closed MCM surface in the air around the body
+        "inductance": [{"mid": 2, "amp": 5.0}],   # one entry per coil: material id and test current
+        # optional: "currents": [{"mid": 2, "amp": 3.0}], "flux_linkage": [{"mid": 2}]
+    },
+)
+```
+
+The reply holds `static.force` (N, and N m about the origin) and `static.inductance` (matrix in H with
+the mutual terms; the flux of magnets is subtracted). `surface_check` warns when the surface is open,
+counted twice or facing inward. With nonlinear iron the inductance holds for the test current given.
+Move the surface a little away from the body and compare: a force that changes needs a finer mesh.
 
 ### Neutral case description
 

@@ -21,6 +21,7 @@ import threading
 import time
 from typing import Any, Iterator
 
+from . import static_run
 from ._product_worker import _validate_sweep
 
 
@@ -77,7 +78,7 @@ def input_state(checked: dict[str, Any]) -> dict[str, list[Any]]:
     return {row["name"]: [row["bytes"], row["sha256"] or row["modified_ns"]] for row in checked["inputs"]}
 
 
-WORKFLOWS = ("mome", "mome_fiel", "torque_sweep")
+WORKFLOWS = ("mome", "mome_fiel", "torque_sweep", "static")
 
 def _sha256(path: Path) -> str | None:
     if path.stat().st_size > _MAX_HASH_BYTES:
@@ -249,7 +250,7 @@ def check_product_case(
     solver_name = _normalize_solver(solver)
     workflow_name = str(workflow).strip().lower()
     if workflow_name not in WORKFLOWS:
-        raise ValueError("workflow must be mome, mome_fiel or torque_sweep")
+        raise ValueError("workflow must be mome, mome_fiel, torque_sweep or static")
     case = _normalize_case_name(case_name)
     try:
         directory = Path(os.path.expandvars(os.path.expanduser(case_directory))).resolve(strict=True)
@@ -286,6 +287,8 @@ def check_product_case(
         "planned_ctypes_calls": (
             ["START_PRE", "SET_MOV1", "SET_AMP1", "SOL_MOME", "GET_FORT", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
             if workflow_name == "torque_sweep"
+            else ["START_PRE", "SET_AMP1", "SOL_MOME", "GET_FORT", "GET_FLUM", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
+            if workflow_name == "static"
             else ["START_PRE", "SOL_MOME", "GET_FIEL", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
             if workflow_name == "mome_fiel"
             else ["START_PRE", "SOL_MOME", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE"]
@@ -509,12 +512,16 @@ def run_product_case(
     sweep: dict[str, Any] | None = None,
     expected_inputs: dict[str, list[Any]] | None = None,
     case_locked: bool = False,
+    evaluate: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run the fixed DLL workflow through an isolated Python ctypes worker.
 
     ``workflow="torque_sweep"`` solves the case once per angle: it moves ``sweep["rotor_mids"]``
     with SET_MOV1 (the case must define ORI1 for them), sets coil currents with SET_AMP1 and sums
     GET_FORT over ``sweep["stress_mids"]``. See the ``sweep`` keys in ``_sweep_request``.
+
+    ``workflow="static"`` returns what ``evaluate`` asks for at one position: force and torque on
+    ``stress_mids``, ``flux_linkage`` and the ``inductance`` matrix (see ``static_run``).
 
     One process solves a case at a time (``<case>.run.lock``); ``case_locked`` says the caller holds
     that lock. ``expected_inputs`` (from ``input_state``) refuses a deck replaced since it was checked.
@@ -527,6 +534,7 @@ def run_product_case(
             raise ValueError(f"{name} must be an integer between {low} and {high}")
 
     sweep_request = _sweep_request(sweep) if str(workflow).strip().lower() == "torque_sweep" else None
+    static_request = static_run.request_static(evaluate, solver) if str(workflow).strip().lower() == "static" else None
     speed_rpm = None
     if sweep_request is not None and isinstance(sweep, dict) and sweep.get("speed_rpm") is not None:
         speed = sweep["speed_rpm"]
@@ -547,6 +555,8 @@ def run_product_case(
     if sweep_request and sweep_request.get("flux_linkage") and "GET_FORT" in check["planned_ctypes_calls"]:
         calls = check["planned_ctypes_calls"]
         calls.insert(calls.index("GET_FORT") + 1, "GET_FLUM")
+    if static_request:
+        check["planned_ctypes_calls"] = static_run.planned_calls(static_request)
     if not confirm_product_execution:
         return {
             **check,
@@ -578,6 +588,11 @@ def run_product_case(
             raise ValueError("the .mai or .meg changed while the case was being checked; run it again")
         if expected_inputs is not None and input_state(check) != expected_inputs:
             raise ValueError("the .mai or .meg changed after the run was submitted; submit it again")
+        meg = directory / f"{case}.meg"
+        if static_request:
+            static_run.check_materials(directory / f"{case}.mai", meg, static_request)
+        stress_mids = (static_request or sweep_request or {}).get("stress_mids")
+        surface = static_run.check_surface(meg, stress_mids) if stress_mids else None
         before = _snapshot_case(directory, case)
         request = {
             "schema_version": SCHEMA_VERSION,
@@ -588,6 +603,8 @@ def run_product_case(
         }
         if sweep_request is not None:
             request["sweep"] = sweep_request
+        if static_request is not None:
+            request["evaluate"] = static_request
         stage = _run_worker(
             request,
             directory,
@@ -595,9 +612,10 @@ def run_product_case(
             include_native_diagnostics=include_native_diagnostics,
         )
 
-        sweep_result = None
+        sweep_result = static_result = None
         if isinstance(stage.get("worker_result"), dict):
             sweep_result = stage["worker_result"].get("sweep")
+            static_result = stage["worker_result"].get("static")
         if not include_native_diagnostics and isinstance(stage.get("worker_result"), dict):
             worker_public = stage["worker_result"]
             stage["worker_result"] = {
@@ -637,6 +655,7 @@ def run_product_case(
                         "one-sided at the first and last angles"
                         if speed_rpm is not None else "give sweep.speed_rpm to get e = -dPsi/dt"
                     )} if flux_columns else {}),
+                "surface_check": surface,
                 "table_file": f"{case}.torque.csv",
             }
             if ok and sweep_result
@@ -648,6 +667,8 @@ def run_product_case(
             "ok": ok,
             "execution_mode": "isolated_python_ctypes_worker",
             **({"torque_sweep": sweep_report} if sweep_report else {}),
+            **({"static": static_run.report_static(static_request, static_result, surface)}
+               if ok and static_request and static_result else {}),
             "stage": stage,
             "inputs_unchanged": inputs_unchanged,
             "fresh_outputs": fresh,

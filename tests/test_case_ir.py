@@ -24,7 +24,7 @@ def test_example_validates_and_assigns_material_ids_in_part_order(case) -> None:
     files = build_case_files(case)
     assert files.mids["rotor_core"] == [1]
     assert files.mids["coil_c"] == [8]
-    assert files.mids["gap_surface"] == [9, 10, 11]
+    assert files.mids["gap_surface"] == [9]
 
 
 def test_mei_has_the_expected_commands(case) -> None:
@@ -68,7 +68,7 @@ def test_coil_section_divisions_are_selectable_per_coil(case) -> None:
 def test_sweep_request_follows_the_excitation(case) -> None:
     sweep = build_case_files(case).sweep
     assert sweep["rotor_mids"] == [1, 2, 3]
-    assert sweep["stress_mids"] == [9, 10, 11]
+    assert sweep["stress_mids"] == [9]
     offsets = {c["mid"]: c["offset_deg"] for c in sweep["currents"]}
     assert offsets == {6: 0.0, 7: 120.0, 8: -120.0}
     reversed_case = copy.deepcopy(case)

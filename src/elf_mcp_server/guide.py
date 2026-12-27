@@ -20,7 +20,8 @@ CORE = """\
 4. `elf_build_mesh` - compile `.mei` with IEmesh (the standard route) or write `.meg` directly.
 5. `elf_check_case` - before every run: input pairing and deck lint.
 6. `elf_run_case` - solve with the installed product (needs explicit confirmation);
-   `workflow="torque_sweep"` solves once per rotor angle and returns the torque.
+   `workflow="torque_sweep"` solves once per rotor angle and returns the torque,
+   `workflow="static"` returns force and inductance at one position.
    If the reply is `submitted`, the solve went to a job queue: keep the `run_id` and call again
    with it until the status is no longer `pending`.
 7. `elf_read_results` - normalized observables (reading files needs `ELF_MCP_RUN_ROOT`, a folder above
@@ -121,10 +122,10 @@ _QUANTITIES = (
     (("flux-linkage", "flux linkage", "back-emf", "back emf", "induced voltage"),
      "Flux linkage and induced voltage against angle: elf_run_case(workflow=\"torque_sweep\") with sweep.flux_linkage "
      "and speed_rpm.", "analysis_methods"),
-    (("force",), "Force: elf_run_case does not return it yet. Add a closed MCM surface and SOL FORT to the deck, run it "
-     "in the ELF product; elf_read_results integrates the FORT block of the .mag into force and torque.", "force_methods"),
-    (("inductance",), "Inductance: no workflow returns it directly yet. Add SOL FIXA with FLUM, run the deck in the ELF "
-     "product, and divide the flux linkage by the current (guide section inductance).", "inductance"),
+    (("force",), "Force: elf_run_case(workflow=\"static\", evaluate={\"stress_mids\": [...]}) returns it from a closed MCM "
+     "surface in the air around the body; the starter for an electromagnet has one.", "force_methods"),
+    (("inductance",), "Inductance: elf_run_case(workflow=\"static\", evaluate={\"inductance\": [{\"mid\": ..., \"amp\": ...}]}) "
+     "returns the matrix of the listed coils.", "inductance"),
     (("loss",), "Loss: no workflow returns it yet. Prepare the SOL MOMC deck here (guide section sinusoidal) and run it in "
      "the ELF product.", "sinusoidal"),
     (("field", "electrostatic", "capacitor"), "Field: elf_run_case(workflow=\"mome_fiel\") evaluates SOL FIEL; summarize the "

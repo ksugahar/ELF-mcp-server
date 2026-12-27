@@ -33,9 +33,8 @@ def _assign_mids(parts: list[dict[str, Any]]) -> dict[str, list[int]]:
     mids: dict[str, list[int]] = {}
     next_mid = 1
     for part in parts:
-        width = 3 if part["role"] == "stress_surface" else 1
-        mids[part["name"]] = list(range(next_mid, next_mid + width))
-        next_mid += width
+        mids[part["name"]] = [next_mid]
+        next_mid += 1
     return mids
 
 
@@ -87,11 +86,8 @@ def _surface_lines(part: dict[str, Any], mids: list[int]) -> list[str]:
     shape = part["shape"]
     radius, half = _n(shape["radius"]), shape["half_height"]
     around, axial, caps = (shape["divisions"][k] for k in ("around", "axial", "caps_radial"))
-    side, top, bottom = mids
-    return [
-        f"NB(NAME,MCM,{side})", "AA(O,0,0,0)", f"AA(CYLSUR,{radius},{_n(2 * half)},1,{around},{axial})",
-        f"NB(NAME,MCM,{top})", f"AA(O,0,0,{_n(half)})", f"AA(DISK,{radius},{caps},{around})",
-        f"NB(NAME,MCM,{bottom})", f"AA(O,0,0,{_n(-half)})", f"AA(DISK,{radius},{caps},{around})",
+    return [  # CYLSUR includes both end discs, all facing outward
+        f"NB(NAME,MCM,{mids[0]})", "AA(O,0,0,0)", f"AA(CYLSUR,{radius},{_n(2 * half)},{caps},{around},{axial})",
     ]
 
 

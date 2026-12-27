@@ -419,9 +419,9 @@ MEI_COMMANDS = """\
 | `AA(RINGB,rs,rl,lz,Mt)` | Hex | Ring solid |
 | `AA(SQRING,lx,ly,lz,lt,r,Mr)` | Hex | Square ring (coil) |
 | `AA(SPHSUR,r,M)` | Tri | Sphere surface (20*M*M triangles) |
-| `AA(CYLSUR,r,lz,Mr,Mt,Mz)` | Quad | Cylinder surface |
+| `AA(CYLSUR,r,lz,Mr,Mt,Mz)` | Quad | Closed cylinder surface, both end discs included (Mr divides them), normals outward |
 | `AA(CYLSOL,r,lz,Mr,Mt,Mz)` | Hex | Cylinder solid |
-| `AA(DISK,r,Mr,Mt)` | Quad | Disk surface |
+| `AA(DISK,r,Mr,Mt)` | Quad | Disk surface, normal +z |
 | `AA(HELICAL,r,Mt,zp,K,L)` | Line | Helix (K turns, L layers) |
 | `AA(HOLE,En,r,t,Mr,M1,M2)` | Quad | Punch hole in quad |
 
@@ -1436,6 +1436,9 @@ INDUCTANCE_DOCS = """\
 2. Run SOL MOME + SOL FIXA with FLUM
 3. L = flux_linkage / current
 
+`elf_run_case(workflow="static", evaluate={"inductance": [{"mid": 2, "amp": 1.0}]})` does this for every listed
+coil and returns the matrix with the mutual terms, the flux of magnets subtracted; the `SOL FIXA` block is not needed.
+
 ## Two Definitions of Leakage Inductance
 
 ### Lsc (JIS Standard) -- Short-Circuit Inductance
@@ -1655,6 +1658,8 @@ FORCE_METHODS = """\
 ## SOL FORT (Maxwell Stress)
 - Requires MCM evaluation elements **in air** surrounding the target
 - MCM elements must have consistent outward-pointing normals
+- `AA(CYLSUR,...)` is closed by itself; adding `DISK` ends counts them twice
+- Compare two surfaces at different distances from the body; the force should agree
 - Finer mesh in regions of large/varying field
 - More accurate than FORC because it evaluates in air (not on material surface)
 
@@ -2324,7 +2329,7 @@ has only been run with MAGIC; check an ELFIN force against a known case before u
   `mome` and `mome_fiel` stop after the moment solution and `GET_FIEL`. The
   `SOL FIXA` / `FLUM` block of a sample deck is not executed, so those two
   workflows produce no flux linkage, inductance, force or torque even when the
-  worker reports exit 0 and `ok: true`; `torque_sweep` returns torque and, with
+  worker reports exit 0 and `ok: true`; `static` returns force and inductance, `torque_sweep` returns torque and, with
   `sweep.flux_linkage`, flux linkage per coil (and `e = -dPsi/dt` with `speed_rpm`). Read the output file and name the quantity
   actually returned. A run with `DOF = 0` or no output table is a
   pipeline-only run; report the missing quantity and mark the sample's own

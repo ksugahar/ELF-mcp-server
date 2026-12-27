@@ -26,9 +26,9 @@ def case() -> dict:
 def test_build_mesh_from_a_neutral_case_returns_files_ids_and_sweep(case) -> None:
     reply = elf_build_mesh(case=case)
     assert reply["ok"] is True
-    assert reply["mids"]["gap_surface"] == [9, 10, 11]
+    assert reply["mids"]["gap_surface"] == [9]
     assert reply["mei"].startswith("MODEL MAGIC T") and "ORI1  1  0  0 0 0  3" in reply["mai"]
-    assert reply["sweep"]["stress_mids"] == [9, 10, 11]
+    assert reply["sweep"]["stress_mids"] == [9]
     assert len(reply["sweep"]["currents"]) == 3
 
 

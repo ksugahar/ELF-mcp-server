@@ -172,7 +172,7 @@ def elf_check_case(
     case_directory: str = "",
     case_name: str = "",
     solver: Literal["MAGIC", "ELFIN"] = "MAGIC",
-    workflow: Literal["mome", "mome_fiel", "torque_sweep"] = "mome_fiel",
+    workflow: Literal["mome", "mome_fiel", "torque_sweep", "static"] = "mome_fiel",
     sample_deck: str = "",
     mai_text: str = "",
     requested_observables: list[str] | None = None,
@@ -320,7 +320,7 @@ def elf_run_case(
     case_directory: LocalDirectoryPath,
     case_name: ProductCaseName,
     solver: Literal["MAGIC", "ELFIN"] = "MAGIC",
-    workflow: Literal["mome", "mome_fiel", "torque_sweep"] = "mome_fiel",
+    workflow: Literal["mome", "mome_fiel", "torque_sweep", "static"] = "mome_fiel",
     record_width: ProductRecordWidth = 8,
     timeout_seconds: ProductTimeout = 900,
     confirm_product_execution: bool = False,
@@ -328,6 +328,7 @@ def elf_run_case(
     product_home: OptionalProductHome = "",
     include_paths: bool = False,
     sweep: dict | None = None,
+    evaluate: dict | None = None,
     run_id: str = "",
 ) -> dict:
     """Solve a local case with the installed product in an isolated worker.
@@ -352,6 +353,14 @@ def elf_run_case(
     or decrease, at least two, and a fine sweep is more accurate;
     the first and last angles are one-sided and less accurate).
 
+    workflow="static" returns force and inductance at one position. evaluate holds any of
+    stress_mids (closed MCM surface: force in N and torque about the origin in N m),
+    inductance [{mid, amp, nb3=4}] (matrix in H, one solve per coil at its test current amp
+    plus one at zero), flux_linkage [{mid, nb3=4, source_mid=0}], and optional currents
+    [{mid, amp}] for the force and the flux linkage (default: the AMP1 cards of the .mai).
+    Coils need COI1 and AMP1 cards. AA(CYLSUR,...) alone is a closed surface; surface_check in
+    the reply warns when a surface is open, counted twice or facing inward.
+
     Where the server is configured with a job queue (ELF_MCP_LAUNCHER), the reply is
     status "submitted" with a run_id, and the solve runs later. Call again with the same
     case_directory and case_name plus run_id: status "pending", or the finished reply.
@@ -362,7 +371,7 @@ def elf_run_case(
         solver=solver, workflow=workflow, record_width=record_width, timeout_seconds=timeout_seconds,
         confirm_product_execution=confirm_product_execution,
         include_native_diagnostics=include_native_diagnostics, product_home=product_home,
-        include_paths=include_paths, sweep=sweep,
+        include_paths=include_paths, sweep=sweep, evaluate=evaluate,
     )
     launcher = launcher_command()
     if launcher:

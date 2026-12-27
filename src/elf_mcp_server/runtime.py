@@ -19,7 +19,7 @@ SERVER_INSTRUCTIONS = (
     "neutrally and let elf_build_mesh write both files), elf_build_mesh, elf_check_case, "
     "elf_run_case, elf_read_results, elf_check_contract.\n"
     "elf_run_case needs explicit confirmation and writes result files into the case directory; "
-    "workflow torque_sweep returns torque against rotor angle. "
+    "workflow torque_sweep returns torque against rotor angle, workflow static force and inductance. "
     "Product binaries are never bundled and raw results stay local."
 )
 

@@ -17,7 +17,7 @@ _CASE_FIRST_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvw
 _ALLOWED_DLLS = {"magh1600.dll", "elfh1300.dll"}
 _SET_WIDTH_FUNCTIONS = ("SET_NMAD", "SET_NMAF", "SET_NMAG", "SET_NMAH", "SET_NMAO")
 _NO_ARG_FUNCTIONS = ("SOL_MOME", "GET_FIEL", "SOL_END", "DE_ALLOCATE", "CLOSE_FILE")
-_WORKFLOWS = {"mome", "mome_fiel", "torque_sweep"}
+_WORKFLOWS = {"mome", "mome_fiel", "torque_sweep", "static"}
 _MAX_SWEEP_POINTS = 2000
 _TORQUE_INDEX = {"x": 3, "y": 4, "z": 5}
 
@@ -78,28 +78,69 @@ def _validate_sweep(raw: Any) -> dict[str, Any]:
         )
     if len({entry["mid"] for entry in currents}) != len(currents):
         raise ValueError("currents names a material id twice; only the last current would apply")
-    flux = []
-    raw_flux = raw.get("flux_linkage") or []
-    if not isinstance(raw_flux, list) or len(raw_flux) > 16:
-        raise ValueError("flux_linkage must be a list of at most 16 entries")
-    for entry in raw_flux:
-        if not isinstance(entry, dict):
-            raise ValueError("each flux_linkage entry must be an object")
-        nb3 = entry.get("nb3", 4)
-        source = entry.get("source_mid", 0)
-        if isinstance(nb3, bool) or not isinstance(nb3, int) or not 1 <= nb3 <= 32:
-            raise ValueError("nb3 must be an integer from 1 to 32")
-        if isinstance(source, bool) or not isinstance(source, int) or not 0 <= source <= 9999:
-            raise ValueError("source_mid must be 0 (all sources) or a material id")
-        flux.append({"mid": _int_list([entry.get("mid")], "flux_linkage.mid", 1)[0], "nb3": nb3, "source_mid": source})
     return {
-        "flux_linkage": flux,
+        "flux_linkage": _validate_flux(raw.get("flux_linkage") or []),
         "rotor_mids": _int_list(raw.get("rotor_mids"), "rotor_mids", 8),
         "stress_mids": _int_list(raw.get("stress_mids"), "stress_mids", 16),
         "angles_deg": [_number(a, "angle", 3600.0) for a in angles_raw],
         "torque_component": component,
         "currents": currents,
     }
+
+
+def _nb3(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 32:
+        raise ValueError("nb3 must be an integer from 1 to 32")
+    return value
+
+
+def _validate_flux(raw_flux: Any) -> list[dict[str, int]]:
+    flux = []
+    if not isinstance(raw_flux, list) or len(raw_flux) > 16:
+        raise ValueError("flux_linkage must be a list of at most 16 entries")
+    for entry in raw_flux:
+        if not isinstance(entry, dict):
+            raise ValueError("each flux_linkage entry must be an object")
+        nb3 = _nb3(entry.get("nb3", 4))
+        source = entry.get("source_mid", 0)
+        if isinstance(source, bool) or not isinstance(source, int) or not 0 <= source <= 9999:
+            raise ValueError("source_mid must be 0 (all sources) or a material id")
+        flux.append({"mid": _int_list([entry.get("mid")], "flux_linkage.mid", 1)[0], "nb3": nb3, "source_mid": source})
+    return flux
+
+
+def _validate_evaluate(raw: Any) -> dict[str, Any]:
+    """Check the request of the static workflow."""
+    if not isinstance(raw, dict):
+        raise ValueError("static requires an evaluate object")
+    unknown = set(raw) - {"stress_mids", "currents", "flux_linkage", "inductance"}
+    if unknown:
+        raise ValueError(f"evaluate has unknown keys: {', '.join(sorted(map(str, unknown)))}")
+    coils: dict[str, list[dict[str, Any]]] = {"currents": [], "inductance": []}
+    for key, rows in coils.items():
+        entries = raw.get(key) or []
+        if not isinstance(entries, list) or len(entries) > 16:
+            raise ValueError(f"{key} must be a list of at most 16 entries")
+        for entry in entries:
+            if not isinstance(entry, dict) or "mid" not in entry or "amp" not in entry:
+                raise ValueError(f"each {key} entry needs mid and amp")
+            row = {"mid": _int_list([entry["mid"]], f"{key}.mid", 1)[0], "amp": _number(entry["amp"], "amp", 1e6)}
+            if key == "inductance":
+                if row["amp"] == 0.0:
+                    raise ValueError("inductance.amp must not be zero; it is the test current of the coil")
+                row["nb3"] = _nb3(entry.get("nb3", 4))
+            rows.append(row)
+        if len({row["mid"] for row in rows}) != len(rows):
+            raise ValueError(f"{key} names a material id twice")
+    stress = raw.get("stress_mids") or []
+    checked = {
+        "stress_mids": _int_list(stress, "stress_mids", 16) if stress else [],
+        "flux_linkage": _validate_flux(raw.get("flux_linkage") or []),
+        **coils,
+    }
+    if not (checked["stress_mids"] or checked["flux_linkage"] or checked["inductance"]):
+        raise ValueError("evaluate asks for nothing; give stress_mids, flux_linkage or inductance")
+    return checked
 
 
 def _validate_request(payload: dict[str, Any]) -> tuple[Path, str, str, int]:
@@ -131,7 +172,7 @@ def _configure(dll: ctypes.CDLL) -> None:
         function.argtypes = []
 
 
-def _configure_sweep(dll: ctypes.CDLL, *, flux: bool) -> None:
+def _configure_sweep(dll: ctypes.CDLL, *, flux: bool, names: frozenset[str] | None = None) -> None:
     int_p, dbl_p = ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_double)
     for name, types in (
         ("SET_MOV1", [int_p, dbl_p, dbl_p, dbl_p, dbl_p]),
@@ -139,6 +180,8 @@ def _configure_sweep(dll: ctypes.CDLL, *, flux: bool) -> None:
         ("GET_FORT", [int_p] + [dbl_p] * 6),
         *([("GET_FLUM", [int_p, int_p, int_p, dbl_p])] if flux else []),
     ):
+        if names is not None and name not in names:
+            continue
         function = getattr(dll, name)
         function.restype = None
         function.argtypes = types
@@ -182,6 +225,58 @@ def _run_sweep(dll: ctypes.CDLL, sweep: dict[str, Any], calls: list[str]) -> dic
     return result
 
 
+def _set_current(dll: ctypes.CDLL, mid: int, amp: float) -> None:
+    dll.SET_AMP1(ctypes.byref(ctypes.c_int(mid)), ctypes.byref(ctypes.c_double(amp)))
+
+
+def _linkage(dll: ctypes.CDLL, mid: int, nb3: int, source: int = 0) -> float:
+    value = ctypes.c_double(0.0)
+    dll.GET_FLUM(ctypes.byref(ctypes.c_int(mid)), ctypes.byref(ctypes.c_int(nb3)),
+                 ctypes.byref(ctypes.c_int(source)), ctypes.byref(value))
+    return value.value
+
+
+def _static_calls(request: dict[str, Any]) -> list[str]:
+    """Product functions a static request needs, in order of first use."""
+    return [
+        *(["SET_AMP1"] if request["currents"] or request["inductance"] else []),
+        "SOL_MOME",
+        *(["GET_FORT"] if request["stress_mids"] else []),
+        *(["GET_FLUM"] if request["flux_linkage"] or request["inductance"] else []),
+    ]
+
+
+def _run_static(dll: ctypes.CDLL, request: dict[str, Any], calls: list[str]) -> dict[str, Any]:
+    """Solve once for force and flux linkage, then once per coil (and once at zero) for inductance."""
+    names = _static_calls(request)
+    _configure_sweep(dll, flux="GET_FLUM" in names, names=frozenset(names))
+    result: dict[str, Any] = {"solves": 0}
+    if request["stress_mids"] or request["flux_linkage"]:
+        for entry in request["currents"]:
+            _set_current(dll, entry["mid"], entry["amp"])
+        dll.SOL_MOME()
+        result["solves"] += 1
+        surfaces = []
+        for mid in request["stress_mids"]:
+            out = [ctypes.c_double(0.0) for _ in range(6)]
+            dll.GET_FORT(ctypes.byref(ctypes.c_int(mid)), *[ctypes.byref(v) for v in out])
+            surfaces.append([v.value for v in out])
+        result["surfaces"] = surfaces
+        result["flux"] = [_linkage(dll, e["mid"], e["nb3"], e["source_mid"]) for e in request["flux_linkage"]]
+    coils = request["inductance"]
+    if coils:
+        tests = []
+        for excited in [None, *range(len(coils))]:
+            for index, coil in enumerate(coils):
+                _set_current(dll, coil["mid"], coil["amp"] if index == excited else 0.0)
+            dll.SOL_MOME()
+            result["solves"] += 1
+            tests.append([_linkage(dll, coil["mid"], coil["nb3"]) for coil in coils])
+        result["inductance_tests"] = tests
+    calls.extend(names)
+    return result
+
+
 def _best_effort_cleanup(dll: ctypes.CDLL, calls: list[str]) -> None:
     for name in ("SOL_END", "DE_ALLOCATE", "CLOSE_FILE"):
         if name in calls:
@@ -204,6 +299,7 @@ def main() -> int:
             raise ValueError("request must be a JSON object")
         dll_path, case, workflow, width = _validate_request(payload)
         sweep = _validate_sweep(payload.get("sweep")) if workflow == "torque_sweep" else None
+        static = _validate_evaluate(payload.get("evaluate")) if workflow == "static" else None
         if os.name == "nt" and hasattr(os, "add_dll_directory"):
             dll_directory_handle = os.add_dll_directory(str(dll_path.parent))
         loaded = ctypes.CDLL(str(dll_path))
@@ -215,9 +311,11 @@ def main() -> int:
         for name in _SET_WIDTH_FUNCTIONS:
             getattr(loaded, name)(ctypes.byref(width_value))
             calls.append(name)
-        sweep_result = None
+        sweep_result = static_result = None
         if sweep is not None:
             sweep_result = _run_sweep(loaded, sweep, calls)
+        elif static is not None:
+            static_result = _run_static(loaded, static, calls)
         else:
             loaded.SOL_MOME()
             calls.append("SOL_MOME")
@@ -230,7 +328,8 @@ def main() -> int:
         calls.append("DE_ALLOCATE")
         loaded.CLOSE_FILE()
         calls.append("CLOSE_FILE")
-        _emit({"ok": True, "calls": calls, **({"sweep": sweep_result} if sweep_result else {})})
+        _emit({"ok": True, "calls": calls, **({"sweep": sweep_result} if sweep_result else {}),
+               **({"static": static_result} if static_result else {})})
         return 0
     except BaseException as exc:
         if loaded is not None:
