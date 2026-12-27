@@ -2300,7 +2300,8 @@ for H, B in bh_points:
 | `GET_POTE_X_V_R(pos)` | `float` | φ, vector position input |
 
 ELFIN material data uses `SET_CHA1/CHA2/VAL1` (charge / permittivity).
-ELFIN does not have `GET_FORT`, `GET_FLUM`, or `GET_EMFM`.
+The ELFIN library also exports `GET_FORT`, `GET_FLUM` and `GET_EMFM`, but `elf_run_case(workflow="torque_sweep")`
+has only been run with MAGIC; check an ELFIN force against a known case before using it.
 
 ## Common pitfalls
 

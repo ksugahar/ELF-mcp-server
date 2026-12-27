@@ -400,7 +400,8 @@ def _flux_columns(result: dict[str, Any], speed_rpm: float | None) -> dict[str, 
     if not block:
         return {}
     columns: dict[str, list[float]] = {}
-    angles = [math.radians(a) for a in result["angles_deg"]]
+    angles = result["angles_deg"]
+    steps = [math.radians(b - a) for a, b in zip(angles, angles[1:])]
     omega = None if speed_rpm is None else speed_rpm * 2.0 * math.pi / 60.0
     for index, entry in enumerate(block["entries"]):
         label = f"mid{entry['mid']}" + (f"_from{entry['source_mid']}" if entry["source_mid"] else "")
@@ -408,12 +409,12 @@ def _flux_columns(result: dict[str, Any], speed_rpm: float | None) -> dict[str, 
         columns[f"psi_{label}"] = psi
         if omega is not None and len(psi) >= 2:
             emf = []
-            slopes = [(psi[k + 1] - psi[k]) / (angles[k + 1] - angles[k]) for k in range(len(psi) - 1)]
+            slopes = [(psi[k + 1] - psi[k]) / steps[k] for k in range(len(steps))]
             for k in range(len(psi)):
                 if k in (0, len(psi) - 1):
                     slope = slopes[0] if k == 0 else slopes[-1]
                 else:
-                    before, after = angles[k] - angles[k - 1], angles[k + 1] - angles[k]
+                    before, after = steps[k - 1], steps[k]
                     slope = (after * slopes[k - 1] + before * slopes[k]) / (before + after)
                 emf.append(-omega * slope)
             columns[f"emf_{label}"] = emf
@@ -516,6 +517,9 @@ def run_product_case(
         suffix: _input_fingerprint(_safe_case_file(directory, case, suffix))
         for suffix in (".mai", ".meg")
     }
+    checked = {row["suffix"]: (row["bytes"], row["modified_ns"], row["sha256"]) for row in check["inputs"]}
+    if checked != input_before:
+        raise ValueError("the .mai or .meg changed while the case was being checked; run it again")
     before = _snapshot_case(directory, case)
     request = {
         "schema_version": SCHEMA_VERSION,

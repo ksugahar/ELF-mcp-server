@@ -127,7 +127,8 @@ The launcher must return after queueing and start the command in the folder it w
 `elf_run_case` then answers `status: "submitted"` with a `run_id`. Call it again with the same
 `case_directory`, `case_name` and that `run_id` to get `pending` or the finished reply.
 `timeout_seconds` counts from the start of the solve, not from submission. A case can have one
-queued run at a time; if its job is cancelled, delete `<case>.run.pending.json`.
+queued run at a time; if its job is cancelled, delete `<case>.run.pending.json`. The empty
+`<case>.run.lock` keeps two jobs from solving the same case at once and can stay.
 The Python `ElfClient` always runs directly.
 
 ### Torque versus rotor angle

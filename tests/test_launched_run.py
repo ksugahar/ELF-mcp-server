@@ -63,7 +63,7 @@ def test_refused_launch_leaves_nothing_behind(case, monkeypatch) -> None:
     _launcher(monkeypatch, [sys.executable, "-c", "import sys; sys.exit('at most 4 cores')"])
     reply = elf_run_case(**case)
     assert reply["status"] == "launch_failed" and "at most 4 cores" in reply["launcher_error"]
-    assert not list(Path(case["case_directory"]).glob("C1.run*"))
+    assert not list(Path(case["case_directory"]).glob("C1.run*.json"))
 
 
 def test_confirmation_core_count_and_ids_are_checked(case, monkeypatch) -> None:
@@ -196,3 +196,97 @@ def test_result_scan_skips_the_queue_files(tmp_path, monkeypatch) -> None:
         (tmp_path / name).write_text("{}", encoding="utf-8")
     monkeypatch.setenv("ELF_MCP_RUN_ROOT", str(tmp_path))
     assert elf_read_results(run_path=str(tmp_path))["files_scanned"] == ["other.json"]
+
+
+def test_late_cleanup_keeps_the_request_of_a_newer_run(case, monkeypatch) -> None:
+    """A finished job checks ownership, a new submission replaces the file, then the job deletes."""
+    import threading
+
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    pending = directory / "C1.run.pending.json"
+    first = elf_run_case(**case)["run_id"]
+    (directory / f"C1.run-{first}.json").write_text('{"status": "completed"}', encoding="utf-8")
+    original, second, threads = Path.unlink, [], []
+
+    def paused(self, *args, **kwargs):
+        if self == pending and not threads:
+            threads.append(threading.Thread(target=lambda: second.append(elf_run_case(**case)["run_id"])))
+            threads[0].start()
+            threads[0].join(1.5)  # with the lock, the submission waits until this deletion is over
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", paused)
+    lr._release(pending, first)
+    threads[0].join(20)
+    assert elf_run_case(str(directory), "C1", run_id=second[0])["status"] == "pending"
+
+
+def test_redelivered_command_solves_once(case, monkeypatch) -> None:
+    import threading
+    import time
+
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    run_id = elf_run_case(**case)["run_id"]
+    solved = []
+
+    def solve(*args, **kwargs):
+        solved.append(1)
+        time.sleep(0.5)
+        return {"status": "completed", "ok": True, "inputs": lr.check_product_case(
+            str(directory), "C1", workflow="mome", product_home=case["product_home"])["inputs"]}
+
+    monkeypatch.setattr(lr, "run_product_case", solve)
+    codes = []
+    jobs = [threading.Thread(target=lambda: codes.append(_entry(directory, run_id))) for _ in range(2)]
+    [j.start() for j in jobs]
+    [j.join(20) for j in jobs]
+    assert len(solved) == 1 and sorted(codes) == [0, 1]
+    assert elf_run_case(str(directory), "C1", run_id=run_id)["status"] == "completed"
+
+
+def test_deck_replaced_after_the_runner_check_is_not_solved(case, monkeypatch) -> None:
+    from elf_mcp_server import product_runner
+
+    directory = Path(case["case_directory"])
+    original = product_runner._find_home
+    calls = []
+
+    def replace_deck(home):
+        calls.append(1)
+        if len(calls) == 2:  # the look-up between the case check and the input fingerprint
+            (directory / "C1.meg").write_text("BOOK MEP 3.50\n\n\nEND\n", encoding="ascii")
+        return original(home)
+
+    monkeypatch.setattr(product_runner, "_find_home", replace_deck)
+    monkeypatch.setattr(product_runner, "_run_worker", lambda *a, **k: pytest.fail("solved a deck that was not checked"))
+    with pytest.raises(ValueError, match="changed"):
+        product_runner.run_product_case(**case)
+
+
+def test_relative_product_home_and_pythonpath_still_work_in_the_job(case, monkeypatch) -> None:
+    import os
+
+    package_root = Path(lr.__file__).resolve().parents[1]
+    monkeypatch.chdir(package_root.parent)
+    monkeypatch.setenv("PYTHONPATH", package_root.name)
+    _launcher(monkeypatch, [sys.executable, "-c",
+                            "import os,subprocess,sys; print(os.environ['PYTHONPATH']); subprocess.call(sys.argv[1:])"])
+    try:
+        home = os.path.relpath(case["product_home"])
+    except ValueError:  # another drive: no relative path exists
+        monkeypatch.chdir(Path(case["product_home"]).parent)
+        monkeypatch.setenv("PYTHONPATH", str(package_root))
+        home = "product"
+    sent = elf_run_case(**{**case, "product_home": home})
+    done = elf_run_case(case["case_directory"], "C1", run_id=sent["run_id"])
+    assert done["status"] == "failed" and done["stage"]["exit_code"] != 0  # reached the worker (fake DLL)
+
+
+def test_relative_pythonpath_is_made_absolute(monkeypatch, tmp_path) -> None:
+    import os
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(["src", "", str(tmp_path / "x")]))
+    assert lr._job_environment()["PYTHONPATH"] == os.pathsep.join([str(tmp_path / "src"), str(tmp_path / "x")])

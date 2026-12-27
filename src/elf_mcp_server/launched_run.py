@@ -7,6 +7,7 @@ Without the variable, nothing here is used.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -15,9 +16,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
-from .product_runner import _normalize_case_name, check_product_case, run_product_case
+from .product_runner import _find_home, _normalize_case_name, check_product_case, run_product_case
 
 LAUNCHER_ENV = "ELF_MCP_LAUNCHER"
 _LAUNCH_TIMEOUT_S = 60
@@ -47,6 +48,33 @@ def _result_file(directory: Path, case: str, run_id: str) -> Path:
     return directory / f"{case}.run-{run_id}.json"
 
 
+_SOLVE, _PENDING = 0, 1  # byte of the lock file: one solve at a time; changes of the pending file
+
+
+@contextlib.contextmanager
+def _locked(directory: Path, case: str, byte: int) -> Iterator[None]:
+    """Hold one byte of <case>.run.lock. The system frees it when the process ends, however it ends."""
+    with open(directory / f"{case}.run.lock", "a+b") as stream:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    stream.seek(byte)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.lockf(stream, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, byte)
+                break
+            except OSError:
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                stream.seek(byte)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def _pending_run_id(pending: Path) -> str:
     """The run that owns the pending file; empty when it is gone or still being written."""
     try:
@@ -57,6 +85,11 @@ def _pending_run_id(pending: Path) -> str:
 
 def _release(pending: Path, run_id: str) -> None:
     """Remove the pending file if it still belongs to run_id."""
+    with _locked(pending.parent, pending.name.removesuffix(".run.pending.json"), _PENDING):
+        _remove_if_owned(pending, run_id)
+
+
+def _remove_if_owned(pending: Path, run_id: str) -> None:
     for _ in range(50):
         try:
             if json.loads(pending.read_text(encoding="utf-8")).get("run_id") == run_id:
@@ -76,6 +109,14 @@ def _deck_cores(directory: Path, case: str) -> int:
     return max(values)
 
 
+def _job_environment() -> dict[str, str]:
+    """The environment for the launcher; the job starts in the case folder, so import paths become absolute."""
+    env = dict(os.environ)
+    if env.get("PYTHONPATH"):
+        env["PYTHONPATH"] = os.pathsep.join(os.path.abspath(p) for p in env["PYTHONPATH"].split(os.pathsep) if p)
+    return env
+
+
 def _directory(case_directory: str) -> Path:
     return Path(os.path.expandvars(os.path.expanduser(case_directory))).resolve(strict=True)
 
@@ -93,14 +134,18 @@ def submit_run(launcher: list[str], case_directory: str, case_name: str, options
     prefix = [a.replace("{cores}", cores).replace("{case_name}", case) for a in launcher]
     run_id = secrets.token_hex(6)
     pending = _pending_file(directory, case)
-    request = {"run_id": run_id, "case_name": case, "options": options,
+    # the job runs in another folder and perhaps another environment: name the checked installation
+    home, _ = _find_home(options["product_home"])
+    request = {"run_id": run_id, "case_name": case,
+               "options": {**options, "product_home": str(Path(home).resolve()) if home else ""},
                "input_state": _input_state(checked)}
-    owner = _pending_run_id(pending)
-    if _RUN_ID.fullmatch(owner) and _result_file(directory, case, owner).is_file():
-        _release(pending, owner)  # that run finished but could not remove its file
     try:
-        with open(pending, "x", encoding="utf-8") as stream:
-            json.dump(request, stream)
+        with _locked(directory, case, _PENDING):
+            owner = _pending_run_id(pending)
+            if _RUN_ID.fullmatch(owner) and _result_file(directory, case, owner).is_file():
+                _remove_if_owned(pending, owner)  # that run finished but could not remove its file
+            with open(pending, "x", encoding="utf-8") as stream:
+                json.dump(request, stream)
     except FileExistsError:
         raise ValueError(
             f"a run of this case is already queued or running ({pending.name}). Read it with its run_id; "
@@ -112,16 +157,16 @@ def submit_run(launcher: list[str], case_directory: str, case_name: str, options
         done = subprocess.run(
             # -P, not -I: keep the case folder off sys.path, but keep PYTHONPATH and user installs
             [*prefix, sys.executable, "-P", "-m", "elf_mcp_server.launched_run", pending.name, run_id],
-            cwd=str(directory), stdin=subprocess.DEVNULL, capture_output=True, timeout=_LAUNCH_TIMEOUT_S,
+            cwd=str(directory), env=_job_environment(), stdin=subprocess.DEVNULL, capture_output=True, timeout=_LAUNCH_TIMEOUT_S,
             check=False, **kwargs)
     except OSError as exc:
-        pending.unlink(missing_ok=True)
+        _release(pending, run_id)
         return {**reply, "ok": False, "status": "launch_failed", "launcher_error": f"{type(exc).__name__}: {exc.strerror}"}
     except subprocess.TimeoutExpired:
         return {**reply, "ok": False, "status": "launch_unknown",
                 "launcher_error": f"no answer in {_LAUNCH_TIMEOUT_S} s; the job may still start"}
     if done.returncode != 0:
-        pending.unlink(missing_ok=True)
+        _release(pending, run_id)
         return {**reply, "ok": False, "status": "launch_failed",
                 "launcher_exit_code": done.returncode,
                 "launcher_error": (done.stderr.strip() or done.stdout).decode("utf-8", errors="replace")[-2000:]}
@@ -163,6 +208,12 @@ def main(argv: list[str]) -> int:
     pending, run_id = Path(argv[0]).resolve(), argv[1]
     if not _RUN_ID.fullmatch(run_id):
         raise ValueError("invalid run_id")
+    name = pending.name.removesuffix(".run.pending.json")
+    with _locked(pending.parent, _normalize_case_name(name), _SOLVE):  # a job delivered twice waits, then finds its file gone
+        return _solve_request(pending, run_id)
+
+
+def _solve_request(pending: Path, run_id: str) -> int:
     request = json.loads(pending.read_text(encoding="utf-8")) if pending.is_file() else {}
     if request.get("run_id") != run_id:
         print(f"run {run_id} was withdrawn; nothing was solved", file=sys.stderr)

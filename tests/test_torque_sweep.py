@@ -144,3 +144,10 @@ def test_torque_only_sweep_does_not_need_the_flux_export() -> None:
 
     dll = SimpleNamespace(SET_MOV1=SimpleNamespace(), SET_AMP1=SimpleNamespace(), GET_FORT=SimpleNamespace())
     worker._configure_sweep(dll, flux=False)
+
+
+def test_nearly_equal_angles_do_not_divide_by_zero() -> None:
+    angles = [28.0, 29.0, 29.000000000000004]
+    result = {"angles_deg": angles, "flux_linkage": {
+        "entries": [{"mid": 6, "nb3": 4, "source_mid": 0}], "values": [[a] for a in angles]}}
+    assert len(runner._flux_columns(result, 1000.0)["emf_mid6"]) == 3
