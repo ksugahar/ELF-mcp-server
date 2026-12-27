@@ -21,7 +21,8 @@ CORE = """\
    `workflow="torque_sweep"` solves once per rotor angle and returns the torque.
    If the reply is `submitted`, the solve went to a job queue: keep the `run_id` and call again
    with it until the status is no longer `pending`.
-7. `elf_read_results` - normalized observables; `elf_check_contract` - result consistency.
+7. `elf_read_results` - normalized observables (reading files needs `ELF_MCP_RUN_ROOT`, a folder above
+   your work directories, in the server environment before it starts); `elf_check_contract` - result consistency.
 
 Batch independent lookups in one `elf_inspect` call.
 
@@ -122,9 +123,14 @@ def register_guide(mcp: Any) -> None:
         name = solver.upper()
         if name not in steps:
             raise ValueError("solver must be one of MAGIC, ELFIN, or BEAM")
+        if name == "BEAM":
+            last = ("write the .mai and run it in the ELF product itself: these tools check and solve\n"
+                    "MAGIC and ELFIN cases only.\n")
+        else:
+            last = "write the .mai, run elf_check_case, and only then elf_run_case.\n"
         return (
             f"Set up a {name} analysis for: {geometry}\n\n"
             "First read the guide: elf_inspect(queries=[{\"kind\": \"guide\"}]).\n"
             f"Then write the .mei mesh script ({steps[name]}), compile it with elf_build_mesh,\n"
-            "write the .mai, run elf_check_case, and only then elf_run_case.\n"
+            f"{last}"
         )

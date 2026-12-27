@@ -15,7 +15,7 @@ from elf_mcp_server.tools import (
     elf_run_case,
 )
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "docs" / "examples" / "motor_8p12s_spm.case.json"
+EXAMPLE = Path(__file__).resolve().parents[1] / "src" / "elf_mcp_server" / "examples" / "motor_8p12s_spm.case.json"
 
 
 @pytest.fixture()
@@ -77,3 +77,19 @@ def test_registered_tools_turn_input_errors_into_tool_errors(tmp_path) -> None:
     tool = mcp._tool_manager.get_tool("elf_run_case")
     with pytest.raises(ToolError, match="needs sweep"):
         tool.fn(case_directory=str(tmp_path), case_name="c", workflow="torque_sweep")
+
+
+def test_local_case_given_through_a_variable_is_linted_too(tmp_path, monkeypatch) -> None:
+    from elf_mcp_server.tools import elf_check_case
+
+    (tmp_path / "C1.mai").write_text("USE  MAGIC  3.50\nPRE\nEND\nSOL MOME\nEND\n", encoding="ascii")
+    (tmp_path / "C1.meg").write_text("BOOK MEP 3.50\nEND\n", encoding="ascii")
+    monkeypatch.setenv("MY_ELF_RUN", str(tmp_path))
+    assert "deck_lint" in elf_check_case(case_directory="$MY_ELF_RUN", case_name="C1")
+
+
+def test_search_results_carry_the_id_that_read_expects() -> None:
+    from elf_mcp_server.tools import elf_inspect
+
+    hit = elf_inspect([{"kind": "search", "query": "magnet", "top_k": 1}])["results"][0]["result"][0]
+    assert elf_inspect([{"kind": "read", "id": hit["id"]}])["results"][0]["ok"]

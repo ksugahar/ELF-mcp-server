@@ -75,6 +75,7 @@ OTHER_SOFTWARE_DIGESTS = frozenset({
     "fee6fd0cc1707a18",
 })
 _WORD = re.compile(r"[A-Za-z]+")
+_PART = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")  # words inside a compound such as MyToolRunner
 
 
 def _digest(word: str) -> str:
@@ -83,7 +84,13 @@ def _digest(word: str) -> str:
 
 def other_software_names(text: str) -> list[str]:
     """Words of ``text`` that name other analysis software, in lower case."""
-    return sorted(word for word in {w.lower() for w in _WORD.findall(text)} if _digest(word) in OTHER_SOFTWARE_DIGESTS)
+    candidates: set[str] = set()
+    for word in set(_WORD.findall(text)):
+        parts = _PART.findall(word)
+        candidates.update({word, *parts}, ("".join(parts[i:j]) for i in range(len(parts)) for j in range(i + 1, len(parts) + 1)))
+        if word[:2].lower() == "py":
+            candidates.add(word[2:])
+    return sorted(word for word in {w.lower() for w in candidates if w} if _digest(word) in OTHER_SOFTWARE_DIGESTS)
 
 SAMPLE_OUTPUT_SUFFIXES = (".mao", ".mag", ".mat", ".mac")
 SAMPLE_OUTPUT_MARKERS = SAMPLE_OUTPUT_SUFFIXES + ("summary.csv",)
@@ -140,7 +147,7 @@ def _iter_text_files(root: Path, rel_roots: tuple[str, ...]) -> list[Path]:
         for candidate in candidates:
             if candidate.name == "policy_lint.py":
                 continue
-            if candidate.suffix.lower() in TEXT_SUFFIXES:
+            if candidate.suffix.lower() in TEXT_SUFFIXES or candidate.name == "LICENSE":
                 files.append(candidate)
     return sorted(set(files))
 
@@ -517,6 +524,7 @@ def run_policy_lint(root: Path | str | None = None) -> list[str]:
     for path in _iter_text_files(repo, CURATED_PATHS):
         rel = path.relative_to(repo).as_posix()
         text = _read_text(path)
+        issues.extend(f"{rel}: file name names other software {name!r}" for name in other_software_names(rel))
         for marker in PRIVATE_MARKERS:
             if marker in text:
                 issues.append(f"{rel}: contains private marker {marker!r}")
@@ -567,7 +575,8 @@ def audit_wheel(wheel: Path | str) -> list[str]:
                 # The lint module necessarily contains the marker dictionary.
                 # Repository sources are audited separately, excluding this file.
                 continue
-            if pure.suffix.lower() not in TEXT_SUFFIXES:
+            issues.extend(f"{path.name}:{name}: file name names other software {word!r}" for word in other_software_names(name))
+            if pure.suffix.lower() not in TEXT_SUFFIXES and pure.name not in {"METADATA", "LICENSE"}:
                 continue
             try:
                 text = archive.read(name).decode("utf-8")

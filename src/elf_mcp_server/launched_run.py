@@ -7,7 +7,6 @@ Without the variable, nothing here is used.
 """
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import re
@@ -16,9 +15,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
-from .product_runner import _find_home, _normalize_case_name, check_product_case, run_product_case
+from .product_runner import (
+    _find_home, _normalize_case_name, case_lock, check_product_case, input_state, run_product_case)
 
 LAUNCHER_ENV = "ELF_MCP_LAUNCHER"
 _LAUNCH_TIMEOUT_S = 60
@@ -48,31 +48,8 @@ def _result_file(directory: Path, case: str, run_id: str) -> Path:
     return directory / f"{case}.run-{run_id}.json"
 
 
-_SOLVE, _PENDING = "run.lock", "run.pending.lock"  # one solve at a time; changes of the pending file
-
-
-@contextlib.contextmanager
-def _locked(directory: Path, case: str, kind: str) -> Iterator[None]:
-    """Hold <case>.<kind>. The system frees it when the process ends, however it ends."""
-    with open(directory / f"{case}.{kind}", "a+b") as stream:
-        while True:
-            try:
-                if os.name == "nt":
-                    import msvcrt
-                    stream.seek(0)
-                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)  # flock, not lockf: also between threads
-                break
-            except OSError:
-                time.sleep(0.05)
-        try:
-            yield
-        finally:
-            if os.name == "nt":
-                stream.seek(0)
-                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+_PENDING = "run.pending.lock"  # guards changes of the pending file; case_lock itself keeps to one solve
+_PENDING_WAIT_S = 30
 
 
 def _pending_run_id(pending: Path) -> str:
@@ -85,7 +62,8 @@ def _pending_run_id(pending: Path) -> str:
 
 def _release(pending: Path, run_id: str) -> None:
     """Remove the pending file if it still belongs to run_id."""
-    with _locked(pending.parent, pending.name.removesuffix(".run.pending.json"), _PENDING):
+    case = pending.name.removesuffix(".run.pending.json")
+    with case_lock(pending.parent, case, kind=_PENDING, wait_s=_PENDING_WAIT_S):
         _remove_if_owned(pending, run_id)
 
 
@@ -138,9 +116,9 @@ def submit_run(launcher: list[str], case_directory: str, case_name: str, options
     home, _ = _find_home(options["product_home"])
     request = {"run_id": run_id, "case_name": case,
                "options": {**options, "product_home": str(Path(home).resolve()) if home else ""},
-               "input_state": _input_state(checked)}
+               "input_state": input_state(checked)}
     try:
-        with _locked(directory, case, _PENDING):
+        with case_lock(directory, case, kind=_PENDING, wait_s=_PENDING_WAIT_S):
             owner = _pending_run_id(pending)
             if _RUN_ID.fullmatch(owner) and _result_file(directory, case, owner).is_file():
                 _remove_if_owned(pending, owner)  # that run finished but could not remove its file
@@ -193,13 +171,8 @@ def read_run(case_directory: str, case_name: str, run_id: str) -> dict[str, Any]
     raise ValueError(f"no run {run_id} of case {case} in this directory")
 
 
-def _input_state(checked: dict[str, Any]) -> dict[str, list[Any]]:
-    """Digest of each input; files over the digest limit are compared by size and time instead."""
-    return {row["name"]: [row["bytes"], row["sha256"] or row["modified_ns"]] for row in checked["inputs"]}
-
-
 def _require_submitted_inputs(checked: dict[str, Any], request: dict[str, Any]) -> None:
-    if _input_state(checked) != request["input_state"]:
+    if input_state(checked) != request["input_state"]:
         raise ValueError("the .mai or .meg changed after the run was submitted; submit it again")
 
 
@@ -209,7 +182,7 @@ def main(argv: list[str]) -> int:
     if not _RUN_ID.fullmatch(run_id):
         raise ValueError("invalid run_id")
     name = pending.name.removesuffix(".run.pending.json")
-    with _locked(pending.parent, _normalize_case_name(name), _SOLVE):  # a job delivered twice waits, then finds its file gone
+    with case_lock(pending.parent, _normalize_case_name(name)):  # a job delivered twice waits, then finds its file gone
         return _solve_request(pending, run_id)
 
 
@@ -220,15 +193,18 @@ def _solve_request(pending: Path, run_id: str) -> int:
         return 1
     directory, case = pending.parent, _normalize_case_name(request["case_name"])
     options = request["options"]
+    target = _result_file(directory, case, run_id)
+    if target.is_file():  # delivered again after a finished run that could not remove its pending file
+        _release(pending, run_id)
+        return 0 if json.loads(target.read_text(encoding="utf-8")).get("ok") else 1
     try:
         now = check_product_case(str(directory), case, solver=options["solver"], workflow=options["workflow"],
                                  product_home=options["product_home"], collect_input_errors=True)
         _require_submitted_inputs(now, request)
-        result = run_product_case(str(directory), case, **options)
+        result = run_product_case(str(directory), case, **options, expected_inputs=request["input_state"], case_locked=True)
         _require_submitted_inputs(result, request)  # replaced between the check and the solve
     except Exception as exc:  # the caller only sees the result file, so every failure must reach it
         result = {"status": "failed", "ok": False, "case_name": case, "error": f"{type(exc).__name__}: {exc}"}
-    target = _result_file(directory, case, run_id)
     part = target.with_suffix(".part")
     part.write_text(json.dumps({**result, "run_id": run_id}), encoding="utf-8")
     os.replace(part, target)

@@ -836,7 +836,7 @@ def format_representative_cards(cards: list[dict[str, Any]]) -> str:
 def format_public_promotion(audience: str = "collaborator") -> str:
     """Return public-safe promotional copy for the 1360-case corpus."""
     audience_l = audience.lower()
-    if audience_l in {"ja", "jp", "japanese", "yano", "collaborator"}:
+    if audience_l in {"ja", "jp", "japanese", "collaborator"}:
         return (
             "# ELF-mcp-server public promotion draft\n\n"
             "ELF-mcp-server は、ELF/MAGIC の入力ファイル作成を支援するための "

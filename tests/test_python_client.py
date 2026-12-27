@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from unittest.mock import patch
 
 import pytest
@@ -166,7 +167,7 @@ def test_elf_client_compile_iemesh_missing_home(tmp_path: Path) -> None:
     assert "mesh750.exe" in (res["error"] or "")
 
 
-def test_elf_run_result_parse_summary_and_axial_template(tmp_path: Path) -> None:
+def test_elf_run_result_parse_summary(tmp_path: Path) -> None:
     (tmp_path / "ax.flx").write_text("1 0.15\n2 0.30\n", encoding="utf-8")
     (tmp_path / "ax.frc").write_text("1 12.5\n", encoding="utf-8")
     (tmp_path / "ax.log").write_text("Solver converged in 5 iterations.\n", encoding="utf-8")
@@ -186,11 +187,6 @@ def test_elf_run_result_parse_summary_and_axial_template(tmp_path: Path) -> None
     assert summary["frc_last"] == [1.0, 12.5]
     assert summary["converged"] is True
 
-    mai = ElfClient.build_axial_motor_mai(voltage_v=100.0, rpm=3000.0, pole_pairs=4, steps=36)
-    assert "VOLT  1  100.0" in mai
-    assert "N=3000.0 rpm" in mai
-    assert "Room-Runner" in mai
-
 
 def test_elf_client_run_mei_and_mai_short_circuits_on_mesh_failure(tmp_path: Path) -> None:
     client = ElfClient(product_home=str(tmp_path / "missing"))
@@ -206,18 +202,6 @@ def test_elf_client_mei_geometry_helpers() -> None:
     assert "AA(O,0,0,1)" in box and "AA(BLOCK,2,2,2,2,2,2)" in box and "NB(NAME,MMB,1)" in box
     assert "AA(O,0,0,0.005)" in cyl and "AA(CYLSOL,0.05,0.01,4,24,2)" in cyl
     assert "AA(O,0,0,0.005)" in ring and "AA(ARCH3,0.02,0.05,0,360,0.01,4,24,2)" in ring
-
-
-def test_elf_client_build_mai() -> None:
-    mai = ElfClient.build_mai(
-        mesh_file="motor.meg",
-        currents={1: 10.0, 2: -5.0},
-        sol_command="FIXB",
-        outputs=("FLUM", "FORC"),
-    )
-    assert "FILE  MESH  motor.meg" in mai
-    assert "CURR  1  10.0" in mai
-    assert "SOL  FIXB" in mai
 
 
 def test_iemesh_builder_fluent_api() -> None:
@@ -240,36 +224,59 @@ def test_elf_usage_analysis_methods_topic() -> None:
 
     doc = get_elf_documentation("analysis_methods")
     assert "FIXA" in doc
-    assert "STEP" in doc
+    assert "SOL MOME" in doc and "SOL STEP" not in doc and "鎖交磁束" in doc
 
 
-def test_mai_builder_fluent_api() -> None:
+def test_mai_builder_writes_the_solution_block_and_output_blocks() -> None:
     from elf_mcp_server import MaiBuilder
 
-    mai = (
-        MaiBuilder("MAGIC")
-        .mesh("motor.meg")
-        .material(1, mu_r=2000.0)
-        .voltage(1, 48.0)
-        .sol_step(36, 1e-4)
-        .output("FLUM", "FORC")
-        .build()
-    )
-    assert "USE  MAGIC  3.50" in mai
-    assert "FILE  MESH  motor.meg" in mai
-    assert "MATE  1  2000.0" in mai
-    assert "VOLT  1  48.0" in mai
-    assert "SOL  STEP  36  1.000000e-04" in mai
-    assert "FLUM" in mai
+    mai = MaiBuilder().material(1, mu_r=2000).current(2, -5.0, turns=30).sol("FIXA").output("FLUM 2").build()
+    assert "  HBCU  1   1.0   2000" in mai and "  COI1  2  0   30   8   8   A" in mai and "  AMP1  2  0   -5" in mai
+    assert mai.index("SOL MOME") < mai.index("SOL FIXA") < mai.index("FLUM 2")
+    assert mai.count("END") == 3
+    with pytest.raises(ValueError, match="ELFIN"):
+        MaiBuilder("MAGIC").potential(1, 5.0)
+
+
+# The cards the product's definition file accepts, for the blocks the starters use.
+ACCEPTED = {
+    "MAGIC": {"PRE": {"HBUN", "HBSC", "HBCU", "COI1", "AMP1", "ORI1"}, "MOME": {"NCPU", "BLAS", "TIME", "DMEG"},
+              "FIEL": {"TIME", "DMEG", "ELEM"}},
+    "ELFIN": {"PRE": {"VOL1"}, "MOME": {"NCPU", "BLAS", "TIME", "DMEG"}, "FIEL": {"TIME", "DMEG"}},
+}
+
+
+def test_starters_and_documented_decks_use_only_cards_the_product_accepts() -> None:
+    from elf_mcp_server import suggest_mei_mai_example
+
+    seen = set()
+    for goal in ("box", "Hall sensor", "solenoid", "axial motor", "electrostatic gap", "beam", "hysteresis motor"):
+        mai = suggest_mei_mai_example(goal)["mai_text"]
+        block, solver = None, None
+        for words in (line.split() for line in mai.splitlines() if line.strip()):
+            if words[0] == "USE":
+                solver = words[1]
+            elif words[0] in {"PRE", "SOL"}:
+                block = words[-1]
+                seen.add((solver, block))
+            elif words[0] == "END":
+                block = None
+            else:
+                assert words[0] in ACCEPTED[solver][block], (goal, words)
+    assert ("ELFIN", "FIEL") in seen and ("MAGIC", "FIEL") in seen
+    root = Path(__file__).resolve().parents[1]
+    from elf_mcp_server.elf_knowledge import get_elf_documentation
+    for text in ((root / "README.md").read_text(encoding="utf-8"), get_elf_documentation("python_client"),
+                 get_elf_documentation("room_runner"), get_elf_documentation("analysis_methods")):
+        assert not re.search(r"FILE +MESH|\bCURR\b|SOL +STEP", text)
 
 
 def test_suggest_mei_mai_example() -> None:
     from elf_mcp_server import suggest_mei_mai_example
 
     ax = suggest_mei_mai_example("アキシャルモータを電圧と回転数を指定して解析したい")
-    assert ax["kind"] == "axial_motor"
-    assert "AA(ARCH3," in ax["mei_text"]
-    assert "VOLT  1" in ax["mai_text"]
+    assert ax["kind"] == "motor" and "axial-flux machine needs its own" in ax["notes"]
+    assert "AA(ARCH3," in ax["mei_text"] and ax["sweep"]["stress_mids"] == [9, 10, 11]
 
     es = suggest_mei_mai_example("ELFIN 静電場")
     assert es["kind"] == "electrostatic"
@@ -277,31 +284,30 @@ def test_suggest_mei_mai_example() -> None:
 
     bm = suggest_mei_mai_example("電子顕微鏡の電子線軌道解析")
     assert bm["kind"] == "beam"
-    assert "USE  BEAM" in bm["mai_text"]
-    assert "-1.602E-19" in bm["mai_text"]
+    assert bm["mai_text"] == "" and "guide section beam" in bm["notes"]
 
     for g, kind in (("ヒステリシスモータ", "hysteresis_motor"), ("磁気センサー", "magnetic_sensor"), ("アクチュエータ", "actuator")):
         assert suggest_mei_mai_example(g)["kind"] == kind
 
     for goal, kind in (
-        ("We shall design a PM motor at 3000 rpm", "axial_motor"),
+        ("We shall design a PM motor at 3000 rpm", "motor"),
         ("ホールド力のある電磁石", "actuator"),
         ("ヒステリシス損の小さいアクチュエータ", "actuator"),
         ("hysteresis motor", "hysteresis_motor"),
         ("Hall-effect sensor for a motor", "magnetic_sensor"),
-        ("motor with Hall probe", "axial_motor"),
-        ("磁気センサー付きモーター", "axial_motor"),
+        ("motor with Hall probe", "motor"),
+        ("磁気センサー付きモーター", "motor"),
         ("ホール素子", "magnetic_sensor"),
         ("solenoids", "actuator"),
         ("solenoidの吸引力", "actuator"),
         ("actuatorを設計したい", "actuator"),
         ("Hall sensorの出力", "magnetic_sensor"),
         ("hysteresis motorの損失", "hysteresis_motor"),
-        ("axial motorを解析", "axial_motor"),
+        ("axial motorを解析", "motor"),
     ):
         example = suggest_mei_mai_example(goal)
         assert example["kind"] == kind
-        assert "starter template" in example["title"]
+        assert "starter" in example["title"]
 
 
 def test_compile_iemesh_finds_the_product_home_that_discovery_reports(tmp_path: Path, monkeypatch) -> None:
@@ -322,8 +328,8 @@ def test_every_starter_mesh_script_uses_documented_iemesh_commands() -> None:
                  "hysteresis motor", "electrostatic gap", "electron microscope lens"):
         mei = suggest_mei_mai_example(goal)["mei_text"]
         commands = {line.split("(")[0].split()[0] for line in mei.splitlines() if line and not line.startswith("!")}
-        assert commands <= {"MODEL", "NB", "AA", "SPACE", "STOP"}, (goal, commands)
-        assert mei.splitlines()[-2:] == ["SPACE", "STOP"]
+        assert commands <= {"MODEL", "GSC", "NB", "AA", "SE", "TE", "VEC", "ME", "SPACE", "STOP"}, (goal, commands)
+        assert not mei or ("SPACE" in mei.splitlines() and mei.splitlines()[-1] == "STOP")
 
 
 def test_mesh_summary_reports_where_each_group_sits(tmp_path: Path) -> None:
@@ -339,3 +345,33 @@ def test_mesh_summary_reports_where_each_group_sits(tmp_path: Path) -> None:
     )
     summary = _mesh_summary(meg)
     assert summary is None or summary["groups"]["MMB8T/mid3"]["bbox_max"][2] == 2.0
+
+
+@pytest.mark.parametrize("compiles", [True, False])
+def test_a_failed_compilation_keeps_the_earlier_case(tmp_path: Path, monkeypatch, compiles) -> None:
+    from elf_mcp_server import case_writers, python_client
+    from elf_mcp_server.case_ir import example_case
+
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "mesh750.exe").write_bytes(b"")
+    monkeypatch.setattr(python_client, "discover_product", lambda *a, **k: {"product_home": str(tmp_path)})
+    monkeypatch.setattr(python_client, "_mesh_summary", lambda path: None)
+    work = tmp_path / "work"
+    work.mkdir()
+    for suffix in ("mei", "meg", "mai"):
+        (work / f"m.{suffix}").write_text("old", encoding="utf-8")
+
+    def mesher(command, cwd, **kwargs):
+        assert not (work / "m.meg").exists()  # an old mesh cannot pass for a new one
+        if compiles:
+            (work / "m.meg").write_text("new", encoding="utf-8")
+        return python_client.subprocess.CompletedProcess(command, 0, b"", b"")
+
+    monkeypatch.setattr(python_client.subprocess, "run", mesher)
+    reply = case_writers.write_case(example_case(), work, "m")
+    assert reply["ok"] is compiles
+    texts = {p.name: p.read_text(encoding="utf-8") for p in work.iterdir()}
+    if compiles:
+        assert texts["m.meg"] == "new" and texts["m.mai"].startswith("USE") and set(texts) == {"m.mei", "m.meg", "m.mai"}
+    else:
+        assert [texts[f"m.{s}"] for s in ("mei", "meg", "mai")] == ["old"] * 3 and "m.failed.mei" in texts

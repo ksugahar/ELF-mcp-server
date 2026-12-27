@@ -167,12 +167,17 @@ def build_case_files(case: dict[str, Any], *, cores: int = 4) -> CaseFiles:
 
 
 def write_case(case: dict[str, Any], directory: str | Path, case_name: str, *, cores: int = 4, product_home: str = "") -> dict[str, Any]:
-    """Compile the mesh with IEmesh and write ``<case_name>.mai``; returns paths, ids, mesh summary and sweep."""
+    """Compile the mesh with IEmesh and, when that worked, write ``<case_name>.mai``.
+
+    Returns the material ids, the sweep and the compile report. After a failed compilation an
+    earlier case of the same name is left as it was.
+    """
     from .python_client import ElfClient
 
     files = build_case_files(case, cores=cores)
     work = Path(directory)
     work.mkdir(parents=True, exist_ok=True)
     result = ElfClient(product_home=product_home).compile_iemesh(files.mei, work, case_name)
-    (work / f"{case_name}.mai").write_text(files.mai, encoding="utf-8")
+    if result.get("ok"):
+        (work / f"{case_name}.mai").write_text(files.mai, encoding="utf-8")
     return {"ok": bool(result.get("ok")), "mids": files.mids, "sweep": files.sweep, "compile": result}

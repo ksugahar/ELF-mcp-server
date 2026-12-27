@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
 from typing import Any
 
 SCHEMA = "elf.case-ir.v0"
@@ -195,3 +196,9 @@ def load_case(source: str) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise CaseIRError(f"not valid JSON: {exc}") from exc
     return validate_case(data)
+
+
+def example_case() -> dict[str, Any]:
+    """The packaged example: an 8-pole 12-slot surface-magnet motor with three-phase tooth windings."""
+    path = Path(__file__).with_name("examples") / "motor_8p12s_spm.case.json"
+    return load_case(path.read_text(encoding="utf-8"))

@@ -21,7 +21,7 @@ from .guards import (
 )
 from .guide import guide_text, register_guide
 from .help_access import get_help_file, search_help
-from .launched_run import launcher_command, read_run, submit_run
+from .launched_run import _directory, launcher_command, read_run, submit_run
 from .mcp_contract import apply_tool_contract, get_client_connection_state
 from .models import GateResponse
 from .product_runner import check_product_case, discover_product, run_product_case
@@ -77,7 +77,7 @@ def _answer(query: dict[str, Any]) -> Any:
             return [{"id": r.name, "title": r.title, "score": s} for s, r in search_recipes(text, top_k=top_k)]
         if source not in _SEARCH:
             raise ValueError(f"unknown source {source!r}")
-        return _SEARCH[source](text, top_k=top_k)
+        return [{"id": row["path"], **row} if "path" in row else row for row in _SEARCH[source](text, top_k=top_k)]
     if kind == "read":
         identifier, source = _required(query, "id"), str(query.get("source", "samples"))
         max_chars = bounded_int(query.get("max_chars", 30_000), name="max_chars", minimum=256, maximum=60_000)
@@ -187,8 +187,8 @@ def elf_check_case(
             case_directory, case_name, solver=solver, workflow=workflow,
             product_home=product_home, include_paths=include_paths, collect_input_errors=True,
         )
-        deck = Path(case_directory) / f"{case_name}.mai"
-        if not text and deck.parent == Path(case_directory) and deck.is_file():
+        deck = _directory(case_directory) / f'{report["case"]["case_name"]}.mai'  # as check_product_case resolved them
+        if not text and deck.is_file():
             text = deck.read_text(encoding="utf-8", errors="replace")[:1_000_000]
     elif sample_deck:
         row = get_sample_deck(sample_deck, max_chars=60_000)

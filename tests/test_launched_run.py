@@ -290,3 +290,62 @@ def test_relative_pythonpath_is_made_absolute(monkeypatch, tmp_path) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(["src", "", str(tmp_path / "x")]))
     assert lr._job_environment()["PYTHONPATH"] == os.pathsep.join([str(tmp_path / "src"), str(tmp_path / "x")])
+
+
+def test_redelivery_after_a_finished_run_keeps_its_result(case, monkeypatch) -> None:
+    """The run finished but could not delete its pending file; the queue then delivers it again."""
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    run_id = elf_run_case(**case)["run_id"]
+    (directory / f"C1.run-{run_id}.json").write_text('{"status": "completed", "ok": true}', encoding="utf-8")
+    monkeypatch.setattr(lr, "run_product_case", lambda *a, **k: pytest.fail("solved twice"))
+    assert _entry(directory, run_id) == 0
+    assert elf_run_case(str(directory), "C1", run_id=run_id)["status"] == "completed"
+    assert not (directory / "C1.run.pending.json").exists()
+
+
+def test_deck_replaced_after_the_job_check_is_not_solved(case, monkeypatch) -> None:
+    from elf_mcp_server import product_runner
+
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    run_id = elf_run_case(**case)["run_id"]
+    original = lr._require_submitted_inputs
+
+    def then_replace(checked, request):
+        original(checked, request)
+        (directory / "C1.meg").write_text("BOOK MEP 3.50\n\n\nEND\n", encoding="ascii")
+
+    monkeypatch.setattr(lr, "_require_submitted_inputs", then_replace)
+    monkeypatch.setattr(product_runner, "_run_worker", lambda *a, **k: pytest.fail("solved a replaced deck"))
+    assert _entry(directory, run_id) == 1
+    assert "changed after" in elf_run_case(str(directory), "C1", run_id=run_id)["error"]
+
+
+def test_direct_run_is_refused_while_another_process_solves_the_case(case, monkeypatch) -> None:
+    from elf_mcp_server import product_runner
+
+    monkeypatch.setattr(product_runner, "_run_worker", lambda *a, **k: pytest.fail("two solves of one case"))
+    with product_runner.case_lock(Path(case["case_directory"]), "C1"):
+        with pytest.raises(ValueError, match="another process"):
+            product_runner.run_product_case(**case)
+
+
+def test_an_error_that_is_not_contention_ends_the_wait_for_the_lock(tmp_path, monkeypatch) -> None:
+    import errno
+    import os
+
+    from elf_mcp_server import product_runner
+
+    def broken(*args):
+        raise OSError(errno.ENOLCK, "no locks available")
+
+    if os.name == "nt":
+        import msvcrt
+        monkeypatch.setattr(msvcrt, "locking", broken)
+    else:
+        import fcntl
+        monkeypatch.setattr(fcntl, "flock", broken)
+    with pytest.raises(OSError, match="cannot lock C1.run.lock"):
+        with product_runner.case_lock(tmp_path, "C1"):
+            pass

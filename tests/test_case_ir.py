@@ -11,7 +11,7 @@ import pytest
 from elf_mcp_server.case_ir import CaseIRError, load_case, validate_case
 from elf_mcp_server.case_writers import build_case_files
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "docs" / "examples" / "motor_8p12s_spm.case.json"
+EXAMPLE = Path(__file__).resolve().parents[1] / "src" / "elf_mcp_server" / "examples" / "motor_8p12s_spm.case.json"
 
 
 @pytest.fixture()

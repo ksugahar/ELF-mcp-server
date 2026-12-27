@@ -31,16 +31,14 @@ Validation levels:
 - `independent_numeric_invariant`: stronger compact-anchor gate with ELF `FLUM`
   ratio/sign/law invariants, `FLUM`-derived inductance/co-energy invariants,
   `FLUM`-derived force/torque-gradient invariants, AC-loss proxy invariants,
-  magnetic-circuit proxy invariants, permanent-magnet proxy invariants, and
-  transformer-coupling proxy invariants, and independent proxy
-  invariants.
+  magnetic-circuit, permanent-magnet and transformer-coupling proxy invariants, and
+  independent numeric invariants.
 
 Publication cadence:
 
 - validated decks are reviewed in 100-case checkpoints
 - this baseline contains 13 full checkpoints and a 60-case release-remainder batch
-- 40 additional cases would complete the next
-  100-case checkpoint would be 1400 cases
+- 40 additional cases would complete the next 100-case checkpoint (1400 cases)
 
 The decks are intended as public examples that users can inspect, copy, and run
 with their own ELF/MAGIC installation. `elf_run_case` can execute a work copy
@@ -61,50 +59,15 @@ Quality labels used by the MCP tools:
   sanity gate was positive. This is useful for authoring patterns, but is not
   a claim of full absolute field/force/torque/loss agreement.
 
-Representative routing:
+Finding a deck with `elf_inspect`:
 
-- `elf_inspect (validation)` returns a curated first-stop tour across
-  motors, non-motor applications, and numeric validation anchors.
-- `elf_inspect (route)` uses these representative decks where possible
-  before falling back to the first cases in a matching family.
-- `elf_inspect (validation)` is the recommended way to find the
-  strongest public numeric-invariant families before making validation claims.
-  It also reports publication gates for `.mai/.meg` pairing, manifest and
-  100-case checkpoint coverage, public-boundary hygiene, solver-output
-  exclusion, `application/motor` hierarchy, and representative-path resolution.
-- `elf_inspect (validation)` maps decks to physical
-  quantities before an agent chooses examples. The public map covers FLUM-based
-  flux linkage, inductance/co-energy, force/torque-gradient, AC-loss,
-  magnetic-circuit, permanent-magnet, transformer-coupling, WPT, MRI,
-  actuator, and accelerator quantities without bundling solver outputs.
-- `elf_inspect (validation)` joins physical
-  quantity, public observable, quality label, validation methods,
-  representative `.mai` decks, and next MCP calls so agents can answer prompts
-  without guessing which quantity to evaluate.
-- `elf_inspect (validation)` audits the 410-case public
-  observable-contract upgrade and reports required deck markers for each
-  enhanced family.
-- `elf_inspect (validation)` audits the validation contract across
-  all 1360 cases. It requires every family to have an independent
-  cross-check, reports that no family is missing one, and separates stronger
-  `gold_numeric_invariant` families from enhanced `silver_observable_contract`
-  and broader `silver_proxy_energy` proxy-check families.
-- `elf_inspect (validation)` audits apparent duplicates before deletion:
-  exact `.mai` + `.meg` pair duplicates are deletion candidates, while `.mai`
-  or `.meg` reuse is treated as intentional design-space coverage that MCP
-  clients should collapse or summarize in concise views.
-- `elf_inspect (route)(goal)` converts a natural-language simulation
-  goal into a public-safe local-runner contract: deck family, physical
-  quantities, runner inputs, parser outputs, and motor design-loop steps. Use
-  `elf_detect`, `elf_check_case`, and `elf_run_case` for the
-  guarded local Python/ctypes execution sequence; solver outputs are not bundled.
-- `elf_inspect (validation)()` aggregates the public quality gates, cross-validation
-  gates, duplicate audit, local-runner handoff boundary, and high-value route
-  checks into a release-readiness report before tag push.
-- `elf_inspect (validation)()` audits the motor subset specifically: 452 cases
-  across 37 public motor families, current quality-label coverage, validation
-  depth gaps, and radia-motor strengthening targets such as
-  back-EMF, cogging torque, Ld/Lq, MTPA, slip loss, and reluctance torque.
+- `{"kind": "route", "goal": "..."}` maps a goal to a workflow plan and matching decks.
+- `{"kind": "search", "query": "..."}` searches deck texts; `{"kind": "read", "id": "..."}` returns one,
+  with the `id` of the search result.
+- `{"kind": "validation", "family": "..."}` returns the validation level and checks of one family.
+
+Corpus-wide reports (quality gates, duplicates, motor coverage, checkpoints) are Python functions in
+`elf_mcp_server.sample_decks`. Read the validation level before making a validation claim.
 
 For these compact public examples, `.meg` files are generated as small ASCII
 ELF/MAGIC mesh decks directly by lab-authored Python generators. They are not

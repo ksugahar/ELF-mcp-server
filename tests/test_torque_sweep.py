@@ -151,3 +151,23 @@ def test_nearly_equal_angles_do_not_divide_by_zero() -> None:
     result = {"angles_deg": angles, "flux_linkage": {
         "entries": [{"mid": 6, "nb3": 4, "source_mid": 0}], "values": [[a] for a in angles]}}
     assert len(runner._flux_columns(result, 1000.0)["emf_mid6"]) == 3
+
+
+def test_repeated_material_ids_are_refused_before_a_run() -> None:
+    from elf_mcp_server.product_runner import _sweep_request
+
+    base = {"rotor_mids": [1], "stress_mids": [7, 8], "angles_deg": [0.0]}
+    assert _sweep_request(base)["stress_mids"] == [7, 8]
+    for change in ({"stress_mids": [7, 8, 8]}, {"rotor_mids": [1, 1]},
+                   {"currents": [{"mid": 5, "amp": 1}, {"mid": 5, "amp": 2}]}):
+        with pytest.raises(ValueError, match="twice"):
+            _sweep_request({**base, **change})
+
+
+@pytest.mark.parametrize(("stop", "step", "expected"), [(10, 6, [0, 6]), (1, 0.1, 11), (-9, -3, [0, -3, -6, -9]), (180, 1, 181)])
+def test_angle_range_never_passes_its_end(stop, step, expected) -> None:
+    from elf_mcp_server.product_runner import _sweep_request
+
+    angles = _sweep_request({"rotor_mids": [1], "stress_mids": [7],
+                             "angles_deg": {"start_deg": 0, "stop_deg": stop, "step_deg": step}})["angles_deg"]
+    assert len(angles) == expected if isinstance(expected, int) else angles == expected

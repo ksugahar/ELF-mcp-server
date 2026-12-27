@@ -1,6 +1,6 @@
 """MCP server for working with the ELF/MAGIC electromagnetic analysis product."""
 
-__version__ = "4.0.5"
+__version__ = "4.1.0"
 
 from .python_client import ElfClient, ElfRunResult, IEmeshBuilder, MaiBuilder, doctor, suggest_mei_mai_example
 

@@ -36,6 +36,8 @@ def _int_list(value: Any, name: str, limit: int) -> list[int]:
     for item in value:
         if isinstance(item, bool) or not isinstance(item, int) or not 1 <= item <= 9999:
             raise ValueError(f"{name} entries must be integers from 1 to 9999")
+    if len(set(value)) != len(value):
+        raise ValueError(f"{name} names a material id twice; it would be counted twice")
     return list(value)
 
 
@@ -74,6 +76,8 @@ def _validate_sweep(raw: Any) -> dict[str, Any]:
                 "offset_deg": _number(entry.get("offset_deg", 0.0), "offset_deg", 3600.0),
             }
         )
+    if len({entry["mid"] for entry in currents}) != len(currents):
+        raise ValueError("currents names a material id twice; only the last current would apply")
     flux = []
     raw_flux = raw.get("flux_linkage") or []
     if not isinstance(raw_flux, list) or len(raw_flux) > 16:

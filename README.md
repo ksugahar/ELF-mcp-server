@@ -18,14 +18,17 @@ pip install ELF-mcp-server
 ```
 
 ```python
-from elf_mcp_server import ElfClient, doctor
+from pathlib import Path
+from elf_mcp_server import ElfClient, doctor, suggest_mei_mai_example
 
-print(doctor())  # Verify ELF_PRODUCT_HOME, 64-bit Python, and MAGIC/ELFIN DLLs
+print(doctor())  # checks ELF_PRODUCT_HOME, 64-bit Python and the solver DLLs
 
-client = ElfClient(solver="MAGIC")
-client.compile_iemesh("MODEL MAGIC T\nNB(NAME,MMB,1)\nAA(O,0,0,0)\nAA(BLOCK,1,1,1,4,4,4)\nSPACE\nSTOP\n", work_dir="runs/demo", case_name="demo")
-res = client.run_mai("USE  MAGIC  3.50\nPRE\n  FILE  MESH  demo.meg\nEND\nSOL  FIXA\nEND\n", work_dir="runs/demo", case_name="demo")
-print(res.ok, res.parse_numeric_table(".flx"))
+starter = suggest_mei_mai_example("actuator")      # a coil with an iron plunger, solves as given
+res = ElfClient().run_mei_and_mai(
+    starter["mei_text"], starter["mai_text"], work_dir="runs/demo", case_name="demo",
+    confirm_product_execution=True,                # without this, files are written but nothing is solved
+)
+print(res.ok, res.error, res.outputs)              # demo.mag holds the magnetization and the field
 ```
 
 See [docs/python_usage.md](docs/python_usage.md) (or read the guide sections `python_client` and `room_runner` with `elf_inspect`) for parametric sweeps, motor angle/current-phase sweeps, and time-stepping room-runner examples.
@@ -54,6 +57,14 @@ Product binaries and licenses are never bundled; raw result files stay in the lo
 
 Typical order: `elf_detect`, `elf_inspect`, write the deck (or describe the case neutrally),
 `elf_build_mesh`, `elf_check_case`, `elf_run_case`, `elf_read_results`, `elf_check_contract`.
+
+### Changed in 4.1
+
+The Python helpers and starters now write only cards the product accepts, and each starter was solved
+with it. `MaiBuilder` starts with `SOL MOME`; `potential` (ELFIN) replaces `voltage`, and `mesh`,
+`sol_step`, `ElfClient.build_mai` and `ElfClient.build_axial_motor_mai` are gone: they wrote cards the
+product does not have. A failed mesh compilation keeps the earlier case, repeated material ids in a
+sweep are refused, and an angle range never passes `stop_deg`.
 
 ### Moving from 3.x
 
@@ -112,6 +123,10 @@ contains status, timing, native call names, and fresh-file metadata only.
 Native console text is returned only when `include_native_diagnostics=True` is
 explicitly requested for local troubleshooting.
 
+`elf_read_results` reads result files only below the folder named in `ELF_MCP_RUN_ROOT`. Set it in the
+server environment before the server starts, to a folder above your work directories; relative
+`run_path` values start there. Without it, pass text through `payload` or open the files yourself.
+
 ### Runs through a job queue
 
 On a shared machine the solves can go to a job queue instead of starting directly. Set
@@ -129,7 +144,9 @@ The launcher must return after queueing and start the command in the folder it w
 `timeout_seconds` counts from the start of the solve, not from submission. A case can have one
 queued run at a time; if its job is cancelled, delete `<case>.run.pending.json`. The empty
 `<case>.run.lock` and `<case>.run.pending.lock` keep two jobs of one case apart and can stay.
-The Python `ElfClient` always runs directly.
+`{cores}` needs `NCPU` of at least 1: the public sample decks use `NCPU 0` (automatic), so set a number
+in your copy first. The Python `ElfClient` always runs directly. It refuses a case that another process
+is solving.
 
 ### Torque versus rotor angle
 
@@ -139,18 +156,21 @@ closed stress surface (MCM) in the air gap. The case needs `ORI1` for the moving
 cylinder at mid-gap closed by two discs). The `.mai` is not modified; angles and currents are
 set through `SET_MOV1` and `SET_AMP1`, and the force is read with `GET_FORT`.
 
+The numbers below are the material ids of the packaged example motor (next section), which returns this
+request ready to use; another deck has its own ids.
+
 ```text
 elf_run_case(
     case_directory="<work-copy>", case_name="<case>", solver="MAGIC",
     workflow="torque_sweep", confirm_product_execution=True, timeout_seconds=1200,
     sweep={
-        "rotor_mids": [1, 2, 6],          # materials turned about their ORI1 axis
-        "stress_mids": [7, 8, 9],         # MCM surface materials
-        "angles_deg": {"start_deg": 0, "stop_deg": 180, "step_deg": 1},   # or an explicit list, max 2000
+        "rotor_mids": [1, 2, 3],          # materials turned about their ORI1 axis
+        "stress_mids": [9, 10, 11],        # MCM surface materials
+        "angles_deg": {"start_deg": 0, "stop_deg": 180, "step_deg": 1},   # or an explicit list, max 2000; never beyond stop_deg
         "currents": [                     # optional: amp * cos(pole_pairs*angle - phase_deg - offset_deg)
-            {"mid": 5,  "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": 0},
-            {"mid": 10, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": 120},
-            {"mid": 11, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": -120},
+            {"mid": 6, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": 0},
+            {"mid": 7, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": 120},
+            {"mid": 8, "amp": 50, "pole_pairs": 4, "phase_deg": 270, "offset_deg": -120},
         ],
     },
 )
@@ -170,12 +190,12 @@ turns it into `.mei` and `.mai` text and returns the matching `sweep` request fo
 `elf_run_case(workflow="torque_sweep")`:
 
 ```python
-from elf_mcp_server.case_ir import load_case
+from elf_mcp_server.case_ir import example_case   # load_case(text) reads your own JSON
 from elf_mcp_server.case_writers import build_case_files, write_case
 
-case = load_case(open("docs/examples/motor_8p12s_spm.case.json", encoding="utf-8").read())
+case = example_case()                      # the packaged 8-pole 12-slot motor
 files = build_case_files(case)             # files.mei, files.mai, files.mids, files.sweep
-write_case(case, "<work-copy>", "motor")   # compiles the mesh with IEmesh and writes motor.mai
+write_case(case, "runs/motor", "motor")    # compiles the mesh with IEmesh and writes motor.mai
 ```
 
 The module uses the standard library only and imports no other MCP package, so ELF-mcp stays a
@@ -202,7 +222,11 @@ Add to your MCP config:
 {
   "mcpServers": {
     "elf": {
-      "command": "elf-mcp-server"
+      "command": "elf-mcp-server",
+      "env": {
+        "ELF_PRODUCT_HOME": "C:/path/to/ELF",
+        "ELF_MCP_RUN_ROOT": "C:/path/to/your/runs"
+      }
     }
   }
 }

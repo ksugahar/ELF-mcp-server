@@ -7,6 +7,8 @@ worker so a native failure cannot corrupt the long-lived MCP process.
 """
 from __future__ import annotations
 
+import contextlib
+import errno
 import hashlib
 import json
 import math
@@ -17,7 +19,9 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any
+from typing import Any, Iterator
+
+from ._product_worker import _validate_sweep
 
 
 SCHEMA_VERSION = "elf.product-ctypes-run.v1"
@@ -32,6 +36,45 @@ _RESULT_PREFIX = "ELF_MCP_WORKER_RESULT="
 _MAX_CAPTURE_CHARS = 60_000
 _MAX_HASH_BYTES = 64 * 1024 * 1024
 _RUN_LOCK = threading.Lock()
+_LOCK_BUSY = {errno.EACCES, errno.EAGAIN, errno.EDEADLK, getattr(errno, "EDEADLOCK", errno.EDEADLK)}
+
+
+@contextlib.contextmanager
+def case_lock(directory: Path, case: str, *, kind: str = "run.lock", wait_s: float | None = None) -> Iterator[None]:
+    """Hold <case>.<kind> against other processes; wait_s None waits without limit.
+
+    The system frees the lock when the process ends, however it ends. The empty file stays.
+    """
+    path = directory / f"{case}.{kind}"
+    deadline = None if wait_s is None else time.monotonic() + wait_s
+    with open(path, "a+b") as stream:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    stream.seek(0)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)  # flock, not lockf: also between threads
+                break
+            except OSError as exc:
+                if exc.errno not in _LOCK_BUSY:
+                    raise OSError(exc.errno, f"cannot lock {path.name}: {exc.strerror}") from exc
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise ValueError(f"another process is working on this case ({path.name} is locked)") from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def input_state(checked: dict[str, Any]) -> dict[str, list[Any]]:
+    """Digest of each input; files over the digest limit are compared by size and time instead."""
+    return {row["name"]: [row["bytes"], row["sha256"] or row["modified_ns"]] for row in checked["inputs"]}
 
 
 WORKFLOWS = ("mome", "mome_fiel", "torque_sweep")
@@ -367,7 +410,7 @@ def _sweep_request(sweep: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError("angles_deg range needs start_deg, stop_deg and step_deg") from exc
         if step == 0 or (stop - start) / step < 0:
             raise ValueError("step_deg must move from start_deg toward stop_deg")
-        count = int(round((stop - start) / step)) + 1
+        count = math.floor((stop - start) / step + 1e-6) + 1  # never beyond stop_deg
         if count > _MAX_SWEEP_POINTS:
             raise ValueError(f"the sweep has {count} points; the limit is {_MAX_SWEEP_POINTS}")
         angles = [start + index * step for index in range(count)]
@@ -387,6 +430,7 @@ def _sweep_request(sweep: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError("angles_deg must hold numbers") from exc
         if not ordered:
             raise ValueError("speed_rpm needs angles that only increase or decrease")
+    _validate_sweep(request)  # the worker checks again; here the caller learns it before anything is queued
     return request
 
 
@@ -457,12 +501,17 @@ def run_product_case(
     product_home: str = "",
     include_paths: bool = False,
     sweep: dict[str, Any] | None = None,
+    expected_inputs: dict[str, list[Any]] | None = None,
+    case_locked: bool = False,
 ) -> dict[str, Any]:
     """Run the fixed DLL workflow through an isolated Python ctypes worker.
 
     ``workflow="torque_sweep"`` solves the case once per angle: it moves ``sweep["rotor_mids"]``
     with SET_MOV1 (the case must define ORI1 for them), sets coil currents with SET_AMP1 and sums
     GET_FORT over ``sweep["stress_mids"]``. See the ``sweep`` keys in ``_sweep_request``.
+
+    One process solves a case at a time (``<case>.run.lock``); ``case_locked`` says the caller holds
+    that lock. ``expected_inputs`` (from ``input_state``) refuses a deck replaced since it was checked.
     """
     for value, name, low, high in (
         (record_width, "record_width", 1, 32),
@@ -513,24 +562,26 @@ def run_product_case(
         return {**check, "status": "not_ready", "ok": False, "ready": False,
                 "blocking_reasons": [f"Solver DLL unavailable: {_SOLVER_DLLS[check['solver']]}"]}
 
-    input_before = {
-        suffix: _input_fingerprint(_safe_case_file(directory, case, suffix))
-        for suffix in (".mai", ".meg")
-    }
-    checked = {row["suffix"]: (row["bytes"], row["modified_ns"], row["sha256"]) for row in check["inputs"]}
-    if checked != input_before:
-        raise ValueError("the .mai or .meg changed while the case was being checked; run it again")
-    before = _snapshot_case(directory, case)
-    request = {
-        "schema_version": SCHEMA_VERSION,
-        "dll_path": str(dll),
-        "case_name": case,
-        "workflow": check["workflow"],
-        "record_width": record_width,
-    }
-    if sweep_request is not None:
-        request["sweep"] = sweep_request
-    with _RUN_LOCK:
+    with _RUN_LOCK, contextlib.nullcontext() if case_locked else case_lock(directory, case, wait_s=1.0):
+        input_before = {
+            suffix: _input_fingerprint(_safe_case_file(directory, case, suffix))
+            for suffix in (".mai", ".meg")
+        }
+        checked = {row["suffix"]: (row["bytes"], row["modified_ns"], row["sha256"]) for row in check["inputs"]}
+        if checked != input_before:
+            raise ValueError("the .mai or .meg changed while the case was being checked; run it again")
+        if expected_inputs is not None and input_state(check) != expected_inputs:
+            raise ValueError("the .mai or .meg changed after the run was submitted; submit it again")
+        before = _snapshot_case(directory, case)
+        request = {
+            "schema_version": SCHEMA_VERSION,
+            "dll_path": str(dll),
+            "case_name": case,
+            "workflow": check["workflow"],
+            "record_width": record_width,
+        }
+        if sweep_request is not None:
+            request["sweep"] = sweep_request
         stage = _run_worker(
             request,
             directory,
@@ -538,66 +589,68 @@ def run_product_case(
             include_native_diagnostics=include_native_diagnostics,
         )
 
-    sweep_result = None
-    if isinstance(stage.get("worker_result"), dict):
-        sweep_result = stage["worker_result"].get("sweep")
-    if not include_native_diagnostics and isinstance(stage.get("worker_result"), dict):
-        worker_public = stage["worker_result"]
-        stage["worker_result"] = {
-            key: worker_public[key]
-            for key in ("ok", "calls", "error_type")
-            if key in worker_public
-        }
+        sweep_result = None
+        if isinstance(stage.get("worker_result"), dict):
+            sweep_result = stage["worker_result"].get("sweep")
+        if not include_native_diagnostics and isinstance(stage.get("worker_result"), dict):
+            worker_public = stage["worker_result"]
+            stage["worker_result"] = {
+                key: worker_public[key]
+                for key in ("ok", "calls", "error_type")
+                if key in worker_public
+            }
 
-    input_after = {
-        suffix: _input_fingerprint(_safe_case_file(directory, case, suffix))
-        for suffix in (".mai", ".meg")
-    }
-    inputs_unchanged = input_before == input_after
-    flux_columns: dict[str, list[float]] = {}
-    if sweep_result and not stage["timed_out"]:
-        flux_columns = _flux_columns(sweep_result, speed_rpm)
-        _write_sweep_csv(directory / f"{case}.torque.csv", sweep_result, flux_columns)
-    fresh = _fresh_outputs(directory, case, before, include_paths=include_paths)
-    worker_result = stage.get("worker_result") or {}
-    ok = bool(
-        not stage["timed_out"]
-        and stage["exit_code"] == 0
-        and worker_result.get("ok") is True
-        and inputs_unchanged
-        and fresh
-    )
-    sweep_report = (
-        {
-            "summary": _sweep_summary(sweep_result),
-            "angles_deg": sweep_result["angles_deg"],
-            "torque": sweep_result["torque"],
-            **({"flux_linkage": {k: v for k, v in flux_columns.items() if k.startswith("psi_")},
-                "induced_voltage": {k: v for k, v in flux_columns.items() if k.startswith("emf_")} or None,
-                "flux_unit": "Wb x turns in the units of the case (FLUM sums the coil's elements)",
-                "induced_voltage_note": (
-                    f"e = -dPsi/dt at {speed_rpm:g} rpm, three-point differences weighted by the angle steps, "
-                    "one-sided at the first and last angles"
-                    if speed_rpm is not None else "give sweep.speed_rpm to get e = -dPsi/dt"
-                )} if flux_columns else {}),
-            "table_file": f"{case}.torque.csv",
+        input_after = {
+            suffix: _input_fingerprint(_safe_case_file(directory, case, suffix))
+            for suffix in (".mai", ".meg")
         }
-        if ok and sweep_result
-        else None
-    )
-    return {
-        **check,
-        "status": "completed" if ok else "failed",
-        "ok": ok,
-        "execution_mode": "isolated_python_ctypes_worker",
-        **({"torque_sweep": sweep_report} if sweep_report else {}),
-        "stage": stage,
-        "inputs_unchanged": inputs_unchanged,
-        "fresh_outputs": fresh,
-        "raw_outputs_returned_by_mcp": False,
-        "next_call": (
-            "elf_read_results(run_path=<same local directory>)"
-            if ok
-            else "inspect the bounded worker diagnostics and correct the local case"
-        ),
-    }
+        inputs_unchanged = input_before == input_after
+        flux_columns: dict[str, list[float]] = {}
+        if sweep_result and not stage["timed_out"]:
+            flux_columns = _flux_columns(sweep_result, speed_rpm)
+            _write_sweep_csv(directory / f"{case}.torque.csv", sweep_result, flux_columns)
+        fresh = _fresh_outputs(directory, case, before, include_paths=include_paths)
+        worker_result = stage.get("worker_result") or {}
+        ok = bool(
+            not stage["timed_out"]
+            and stage["exit_code"] == 0
+            and worker_result.get("ok") is True
+            and inputs_unchanged
+            and fresh
+        )
+        sweep_report = (
+            {
+                "summary": _sweep_summary(sweep_result),
+                "angles_deg": sweep_result["angles_deg"],
+                "torque": sweep_result["torque"],
+                **({"flux_linkage": {k: v for k, v in flux_columns.items() if k.startswith("psi_")},
+                    "induced_voltage": {k: v for k, v in flux_columns.items() if k.startswith("emf_")} or None,
+                    "flux_unit": "Wb x turns in the units of the case (FLUM sums the coil's elements)",
+                    "induced_voltage_note": (
+                        f"e = -dPsi/dt at {speed_rpm:g} rpm, three-point differences weighted by the angle steps, "
+                        "one-sided at the first and last angles"
+                        if speed_rpm is not None else "give sweep.speed_rpm to get e = -dPsi/dt"
+                    )} if flux_columns else {}),
+                "table_file": f"{case}.torque.csv",
+            }
+            if ok and sweep_result
+            else None
+        )
+        return {
+            **check,
+            "status": "completed" if ok else "failed",
+            "ok": ok,
+            "execution_mode": "isolated_python_ctypes_worker",
+            **({"torque_sweep": sweep_report} if sweep_report else {}),
+            "stage": stage,
+            "inputs_unchanged": inputs_unchanged,
+            "fresh_outputs": fresh,
+            "raw_outputs_returned_by_mcp": False,
+            "next_call": (
+                ("elf_read_results(run_path=<same local directory>)"
+                 + ("" if os.environ.get("ELF_MCP_RUN_ROOT", "").strip()
+                    else "; set ELF_MCP_RUN_ROOT to a folder above it before the server starts, or read the files yourself"))
+                if ok
+                else "inspect the bounded worker diagnostics and correct the local case"
+            ),
+        }

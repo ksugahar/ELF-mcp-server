@@ -10,6 +10,7 @@ This module contains no product binaries, vendor wrappers, or licenses.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 import re
 import shutil
@@ -249,11 +250,15 @@ class ElfClient:
         *,
         timeout_s: int | None = None,
     ) -> dict[str, Any]:
-        """Write ``mei_text`` to ``<case_name>.mei`` and compile ``<case_name>.meg`` via ``mesh750.exe``."""
+        """Write ``mei_text`` to ``<case_name>.mei`` and compile ``<case_name>.meg`` via ``mesh750.exe``.
+
+        An existing pair is replaced only when the compilation succeeds; otherwise it is put back
+        and the refused script stays as ``<case_name>.failed.mei``.
+        """
         resolved_dir = Path(work_dir).resolve()
         resolved_dir.mkdir(parents=True, exist_ok=True)
         mei_path = resolved_dir / f"{case_name}.mei"
-        mei_path.write_text(mei_text, encoding="utf-8")
+        meg_path = resolved_dir / f"{case_name}.meg"
 
         discovery = discover_product(self.product_home, include_paths=True)
         home_str = discovery.get("product_home")
@@ -277,20 +282,35 @@ class ElfClient:
                 "error": f"IEmesh executable not found: {exe_path}",
             }
 
-        proc = subprocess.run(
-            [str(exe_path), mei_path.name],
-            cwd=str(resolved_dir),
-            capture_output=True,
-            timeout=self.timeout_s if timeout_s is None else timeout_s,
-            check=False,
-        )
-        proc.stdout = _decode_console(proc.stdout)
-        proc.stderr = _decode_console(proc.stderr)
-        meg_path = resolved_dir / f"{case_name}.meg"
-        ok = proc.returncode == 0 and meg_path.is_file()
+        ok = False
+        kept = {path: path.with_name(path.name + ".previous") for path in (mei_path, meg_path) if path.is_file()}
+        for path, aside in kept.items():
+            os.replace(path, aside)
+        try:
+            mei_path.write_text(mei_text, encoding="utf-8")
+            proc = subprocess.run(
+                [str(exe_path), mei_path.name],
+                cwd=str(resolved_dir),
+                capture_output=True,
+                timeout=self.timeout_s if timeout_s is None else timeout_s,
+                check=False,
+            )
+            proc.stdout = _decode_console(proc.stdout)
+            proc.stderr = _decode_console(proc.stderr)
+            ok = proc.returncode == 0 and meg_path.is_file()  # the old mesh was moved aside: this one is new
+        finally:
+            if ok:
+                for aside in kept.values():
+                    aside.unlink()
+            else:
+                meg_path.unlink(missing_ok=True)
+                if mei_path.is_file():
+                    os.replace(mei_path, resolved_dir / f"{case_name}.failed.mei")
+                for path, aside in kept.items():
+                    os.replace(aside, path)
         return {
             "ok": ok,
-            "meg_path": meg_path if meg_path.is_file() else None,
+            "meg_path": meg_path if ok else None,
             "mesh_summary": _mesh_summary(meg_path) if ok else None,
             "returncode": proc.returncode,
             "stdout": proc.stdout,
@@ -376,32 +396,6 @@ class ElfClient:
             )
         return results
 
-    @staticmethod
-    def build_axial_motor_mai(
-        *,
-        mesh_file: str = "axial_motor.meg",
-        voltage_v: float = 48.0,
-        rpm: float = 1500.0,
-        pole_pairs: int = 4,
-        steps: int = 36,
-        room_runner: bool = True,
-    ) -> str:
-        """Build a starter .mai deck for an axial-flux motor with voltage, RPM, and time-stepping."""
-        elec_freq_hz = (rpm / 60.0) * pole_pairs
-        dt_s = (60.0 / rpm) / steps if rpm > 0 and steps > 0 else 1e-4
-        rr_note = "  ! Room-Runner enabled: reuse matrix/LU across periodic steps\n" if room_runner else ""
-        return (
-            "USE  MAGIC  3.50\n"
-            "PRE\n"
-            f"  FILE  MESH  {mesh_file}\n"
-            f"  ! Axial-flux motor: V={voltage_v} V, N={rpm} rpm, p={pole_pairs}, f_e={elec_freq_hz:.2f} Hz\n"
-            f"  VOLT  1  {voltage_v}\n"
-            f"{rr_note}"
-            "END\n"
-            f"SOL  STEP  {steps}  {dt_s:.6e}\n"
-            "END\n"
-        )
-
     def run_mei_and_mai(
         self,
         mei_text: str,
@@ -411,6 +405,7 @@ class ElfClient:
         *,
         solver: str | None = None,
         timeout_s: int | None = None,
+        confirm_product_execution: bool = False,
     ) -> ElfRunResult:
         """End-to-end: compile ``mei_text`` -> ``.meg`` via IEmesh, then run ``mai_text``."""
         mesh_res = self.compile_iemesh(
@@ -437,6 +432,7 @@ class ElfClient:
             meg_path=mesh_res["meg_path"],
             solver=solver,
             timeout_s=timeout_s,
+            confirm_product_execution=confirm_product_execution,
         )
 
     @staticmethod
@@ -499,27 +495,6 @@ class ElfClient:
             f"AA(O,0,0,{_n((z0 + z1) / 2)})\n"
             f"AA(ARCH3,{r_in},{r_out},0,360,{_n(z1 - z0)},{nr},{ntheta},{nz})\n"
         )
-
-    @staticmethod
-    def build_mai(
-        *,
-        mesh_file: str = "case.meg",
-        solver: str = "MAGIC",
-        materials: Sequence[str] = (),
-        currents: Mapping[int, float] | None = None,
-        sol_command: str = "FIXA",
-        outputs: Sequence[str] = ("FLUM", "FORC"),
-    ) -> str:
-        """Build a clean .mai input deck from structured Python arguments."""
-        lines = [f"USE  {solver.strip().upper()}  3.50", "PRE", f"  FILE  MESH  {mesh_file}"]
-        lines.extend(f"  {m}" for m in materials)
-        if currents:
-            for idx, amp in currents.items():
-                lines.append(f"  CURR  {idx}  {amp}")
-        lines.extend(["END", f"SOL  {sol_command}"])
-        lines.extend(f"  {out}" for out in outputs)
-        lines.append("END")
-        return "\n".join(lines) + "\n"
 
 
 class IEmeshBuilder:
@@ -596,68 +571,107 @@ class IEmeshBuilder:
 
 
 class MaiBuilder:
-    """Composable Python API for building .mai solver input decks."""
+    """Composable Python API for .mai decks, using only cards the product accepts.
 
-    def __init__(self, solver: str = "MAGIC", version: str = "3.50") -> None:
+    The solver reads ``<case>.meg`` by itself, so no card names the mesh. Every deck starts with one
+    ``SOL MOME`` block (the solution); ``sol`` adds an output block after it and ``output`` its cards.
+    """
+
+    def __init__(self, solver: str = "MAGIC", version: str = "3.50", *, cores: int = 4) -> None:
         self.solver = solver.strip().upper()
+        if self.solver not in {"MAGIC", "ELFIN"}:
+            raise ValueError("solver must be MAGIC or ELFIN")
         self.version = version
         self._pre_lines: list[str] = []
-        self._sol_header: str = "SOL  FIXA"
-        self._sol_lines: list[str] = []
+        self._blocks: list[list[str]] = [
+            ["SOL MOME", f"  NCPU  {int(cores)}", "  BLAS  8", "  TIME  0  1.0  1.0", "  DMEG"]
+        ]
 
-    def mesh(self, mesh_file: str) -> "MaiBuilder":
-        self._pre_lines.append(f"  FILE  MESH  {mesh_file}")
+    def _only(self, solver: str, what: str) -> None:
+        if self.solver != solver:
+            raise ValueError(f"{what} belongs to a {solver} deck")
+
+    def material(self, mid: int, *, mu_r: float = 1000.0) -> "MaiBuilder":
+        """Linear magnetic material (MAGIC)."""
+        self._only("MAGIC", "material(mu_r)")
+        self._pre_lines += [f"  HBUN  {mid}   OE    G", f"  HBSC  {mid}   1.0   1.0",
+                            f"  HBCU  {mid}   0.0   0.0", f"  HBCU  {mid}   1.0   {_n(mu_r)}"]
         return self
 
-    def material(self, mat_id: int, *, mu_r: float = 1000.0) -> "MaiBuilder":
-        self._pre_lines.append(f"  MATE  {mat_id}  {mu_r}")
+    def current(self, mid: int, amp: float, *, turns: int = 1) -> "MaiBuilder":
+        """Current per turn of a coil material (MAGIC)."""
+        self._only("MAGIC", "current")
+        self._pre_lines += [f"  COI1  {mid}  0   {turns}   8   8   A", f"  AMP1  {mid}  0   {_n(amp)}"]
         return self
 
-    def current(self, coil_id: int, amp: float) -> "MaiBuilder":
-        self._pre_lines.append(f"  CURR  {coil_id}  {amp}")
-        return self
-
-    def voltage(self, coil_id: int, volt: float) -> "MaiBuilder":
-        self._pre_lines.append(f"  VOLT  {coil_id}  {volt}")
+    def potential(self, mid: int, volt: float) -> "MaiBuilder":
+        """Potential of an electrode material (ELFIN)."""
+        self._only("ELFIN", "potential")
+        self._pre_lines.append(f"  VOL1  {mid}  0  {_n(volt)}")
         return self
 
     def pre_raw(self, line: str) -> "MaiBuilder":
         self._pre_lines.append(f"  {line.strip()}")
         return self
 
-    def sol(self, command: str = "FIXA") -> "MaiBuilder":
-        self._sol_header = f"SOL  {command.strip()}"
+    def sol(self, command: str) -> "MaiBuilder":
+        """Start an output block, for example FIEL (field) or FIXA (flux linkage)."""
+        self._blocks.append([f"SOL {command.strip().upper()}", "  TIME  0"])
         return self
 
-    def sol_step(self, steps: int, dt_s: float) -> "MaiBuilder":
-        self._sol_header = f"SOL  STEP  {steps}  {dt_s:.6e}"
-        return self
-
-    def output(self, *names: str) -> "MaiBuilder":
-        for name in names:
-            self._sol_lines.append(f"  {name.strip()}")
+    def output(self, *cards: str) -> "MaiBuilder":
+        """Add cards to the current block, for example DMEG or "FLUM 2"."""
+        self._blocks[-1] += [f"  {card.strip()}" for card in cards]
         return self
 
     def build(self) -> str:
         """Render the complete .mai deck."""
-        lines = [f"USE  {self.solver}  {self.version}", "PRE", *self._pre_lines, "END", self._sol_header, *self._sol_lines, "END"]
+        lines = [f"USE  {self.solver}  {self.version}", "", "PRE", *self._pre_lines, "END"]
+        for block in self._blocks:
+            lines += ["", *block, "END"]
         return "\n".join(lines) + "\n"
 
 
-def suggest_mei_mai_example(goal: str) -> dict[str, str]:
-    """Return starter .mei/.mai templates that require case-specific setup before running."""
+_CORED_COIL_MEI = """MODEL MAGIC T
+GSC 0.001
+NB(NAME,MMB,1)
+AA(O,0,0,10)
+AA(CYLSOL,10,30,3,24,6)
+NB(NAME,MCL,2)
+AA(O,0,0,0)
+AA(SQRING,24,24,30,5,2,1)
+SPACE
+NB(NAME,MCO,3)
+AA(O,0,0,30)
+AA(DISK,20,4,24)
+STOP
+"""
+
+_PLATES_MEI = """MODEL ELFIN T
+GSC 0.001
+NB(NAME,ESC,1)
+AA(O,0,0,0)
+AA(DISK,20,6,24)
+NB(NAME,ESC,2)
+AA(O,0,0,2)
+AA(DISK,20,6,24)
+SPACE
+NB(NAME,ECO,3)
+AA(O,0,0,1)
+AA(DISK,10,4,24)
+STOP
+"""
+
+
+def suggest_mei_mai_example(goal: str) -> dict[str, Any]:
+    """Return a small .mei/.mai pair that solves as given, to edit towards ``goal``.
+
+    Without a matching pair the texts are empty and ``notes`` says where to look.
+    """
     text = goal.lower()
     # English words can directly adjoin Japanese particles, as in Hall sensorの出力.
     if re.search(r"(?a:\bhysteresis[\s-]+motors?\b)|ヒステリシス[\s・-]*モ[ー－]?タ", text):
-        mei = IEmeshBuilder("hysteresis_motor").ring(0.015, 0.04, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=1).build()
-        mai = MaiBuilder("MAGIC").mesh("hysteresis_motor.meg").sol_step(36, 1e-4).output("FLUM", "FORC").build()
-        return {
-            "kind": "hysteresis_motor",
-            "title": "Hysteresis motor starter template (MAGIC)",
-            "mei_text": mei,
-            "mai_text": mai,
-            "notes": "Add the hysteresis material table, excitation and moving-region setup before running.",
-        }
+        return _no_starter("hysteresis_motor", "Hysteresis motor", 'search samples for "hysteresis"')
     sensor_goal = re.search(
         r"(?a:\b(?:magnetic[\s-]+sensors?|hall(?:[\s-]+effect)?[\s-]+(?:sensors?|probes?))\b)"
         r"|磁気センサ|ホール\s*(?:効果\s*)?(?:素子|センサ|プローブ)",
@@ -665,84 +679,48 @@ def suggest_mei_mai_example(goal: str) -> dict[str, str]:
     )
     motor_with_sensor = re.search(r"(?a:\bmotors?\s+with\b)|センサ[ー]?\s*付き\s*モ[ー－]?タ", text)
     if sensor_goal and not motor_with_sensor:
-        mei = IEmeshBuilder("magnetic_sensor").box(-0.01, 0.01, -0.01, 0.01, 0.0, 0.005, mat=1).build()
-        mai = MaiBuilder("MAGIC").mesh("magnetic_sensor.meg").material(1, mu_r=500.0).sol("FIXA").output("FIEL").build()
-        return {
-            "kind": "magnetic_sensor",
-            "title": "Magnetic sensor / Hall probe starter template (MAGIC)",
-            "mei_text": mei,
-            "mai_text": mai,
-            "notes": "Add a magnetic field source and probe coordinates before evaluating the field.",
-        }
+        return _cored_coil("magnetic_sensor", "Field of a coil with an iron core on a sensor plane",
+                           "The disk MCO 3 at z = 30 mm is the sensor plane; move it and replace the source.")
     if re.search(r"(?a:\b(?:actuators?|solenoids?)\b)|アクチュエ[ー－]?タ|ソレノイド|電磁石", text):
-        mei = IEmeshBuilder("actuator").cylinder(0.02, 0.0, 0.03, nr=4, ntheta=16, nz=4, mat=1).build()
-        mai = MaiBuilder("MAGIC").mesh("actuator.meg").material(1, mu_r=1000.0).current(1, 500.0).sol("FIXB").output("FORC", "FLUM").build()
-        return {
-            "kind": "actuator",
-            "title": "Actuator / solenoid starter template (MAGIC)",
-            "mei_text": mei,
-            "mai_text": mai,
-            "notes": "Configure separate core and winding regions, assign the current to the winding, and add a B-H curve for nonlinear analysis.",
-        }
+        return _cored_coil("actuator", "Coil with an off-centre iron plunger",
+                           "The plunger sits 10 mm off the coil centre. This deck returns the field; for the force "
+                           "add a closed MCM surface and a SOL FORT block (guide section force_methods).")
     if re.search(r"(?a:\b(?:axial|motors?|rpm)\b)|アキシャル|モ[ー－]?タ|回転", text):
-        mei = (
-            IEmeshBuilder("axial_motor")
-            .ring(0.02, 0.05, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=1)
-            .ring(0.02, 0.05, 0.012, 0.022, nr=4, ntheta=24, nz=2, mat=2)
-            .build()
-        )
-        mai = ElfClient.build_axial_motor_mai(
-            mesh_file="axial_motor.meg",
-            voltage_v=48.0,
-            rpm=1500.0,
-            pole_pairs=4,
-            steps=36,
-            room_runner=True,
-        )
+        from .case_ir import example_case
+        from .case_writers import build_case_files
+
+        files = build_case_files(example_case())
         return {
-            "kind": "axial_motor",
-            "title": "Axial-flux motor starter template (MAGIC)",
-            "mei_text": mei,
-            "mai_text": mai,
-            "notes": "Configure the motor regions, excitation and motion for the case before compiling the mesh and running the solver.",
+            "kind": "motor",
+            "title": "Surface-magnet motor, 8 poles 12 slots, radial flux: starter (MAGIC)",
+            "mei_text": files.mei,
+            "mai_text": files.mai,
+            "sweep": files.sweep,
+            "notes": "Run it with workflow torque_sweep and this sweep. To change the geometry, edit the neutral "
+                     "description instead (guide section case_description). An axial-flux machine needs its own geometry.",
         }
     if any(k in text for k in ("beam", "顕微鏡", "電子", "粒子", "microscope", "electron", "lens")):
-        mei = IEmeshBuilder("electron_lens").ring(0.005, 0.02, 0.0, 0.01, nr=4, ntheta=24, nz=2, mat=1).build()
-        mai = (
-            "USE  BEAM  3.50\n"
-            "PRE\n"
-            "  FILE  MAGIC  lens_M\n"
-            "  FILE  ELFIN  lens_E\n"
-            "  CHAR  1  -1.602E-19\n"
-            "  MASS  1  9.109E-31\n"
-            "  VOLB  1  10000.0\n"
-            "END\n"
-            "SOL  BEAM\n"
-            "END\n"
-        )
-        return {
-            "kind": "beam",
-            "title": "Electron microscope / charged-particle starter template (BEAM)",
-            "mei_text": mei,
-            "mai_text": mai,
-            "notes": "Supply the referenced MAGIC and ELFIN field data, or adjust the field imports for the case before running.",
-        }
+        return _no_starter("beam", "Charged-particle beam (BEAM)",
+                           "solve the fields with MAGIC or ELFIN, then read the guide section beam; BEAM runs in the "
+                           "ELF product itself, not through elf_run_case")
     if any(k in text for k in ("elfin", "静電", "electrostatic", "volt")):
-        mei = IEmeshBuilder("electrostatic_gap", model="ELFIN").box(-0.02, 0.02, -0.02, 0.02, 0.0, 0.01, mat=1).build()
-        mai = MaiBuilder("ELFIN").mesh("electrostatic_gap.meg").voltage(1, 1000.0).sol("FIXA").output("FIEL").build()
         return {
             "kind": "electrostatic",
-            "title": "Electrostatic field starter template (ELFIN)",
-            "mei_text": mei,
-            "mai_text": mai,
-            "notes": "Configure electrodes, voltage assignments and boundary conditions before running.",
+            "title": "Two disk electrodes, 2 mm apart: starter (ELFIN)",
+            "mei_text": _PLATES_MEI,
+            "mai_text": MaiBuilder("ELFIN").potential(1, 0.0).potential(2, 1000.0).sol("FIEL").output("DMEG").build(),
+            "notes": "Runs with workflow mome_fiel and solver ELFIN. ECO 3 is the evaluation plane between the plates.",
         }
-    mei = IEmeshBuilder("magnetostatic_box").box(-0.05, 0.05, -0.05, 0.05, -0.05, 0.05, mat=1).build()
-    mai = MaiBuilder("MAGIC").mesh("magnetostatic_box.meg").material(1, mu_r=1000.0).current(1, 100.0).sol("FIXA").output("FLUM", "FORC").build()
-    return {
-        "kind": "magnetostatic",
-        "title": "Magnetostatic field starter template (MAGIC)",
-        "mei_text": mei,
-        "mai_text": mai,
-        "notes": "Configure the magnetic regions and current source before running.",
-    }
+    return _cored_coil("magnetostatic", "Coil with an iron core",
+                       "Change the regions, the current and the evaluation plane for the case.")
+
+
+def _no_starter(kind: str, title: str, where: str) -> dict[str, Any]:
+    return {"kind": kind, "title": f"{title}: no starter", "mei_text": "", "mai_text": "",
+            "notes": f"No starter for this goal; {where}."}
+
+
+def _cored_coil(kind: str, title: str, notes: str) -> dict[str, Any]:
+    mai = MaiBuilder("MAGIC").material(1, mu_r=1000).current(2, 5.0, turns=100).sol("FIEL").output("DMEG").build()
+    return {"kind": kind, "title": f"{title}: starter (MAGIC)", "mei_text": _CORED_COIL_MEI, "mai_text": mai,
+            "notes": f"Runs with workflow mome_fiel: 100 turns, 5 A, linear iron, lengths in mm. {notes}"}

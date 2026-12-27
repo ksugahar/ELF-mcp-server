@@ -57,8 +57,8 @@ QUALITY_LABELS = {
         "label": "silver_proxy_energy",
         "display": "Silver proxy energy",
         "meaning": (
-            "Public input-contract checks and an independent "
-            "proxy-field energy sanity gate was positive."
+            "Public input-contract checks passed, and an independent "
+            "proxy-field energy sanity check was positive."
         ),
         "recommended_use": (
             "Use as a validated runnable authoring pattern. Do not claim "
