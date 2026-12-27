@@ -321,6 +321,8 @@ def _fresh_outputs(
     for path in sorted(directory.glob(f"{case}.*"), key=lambda item: item.name.lower()):
         if not path.is_file() or path.suffix.lower() in _INPUT_SUFFIXES:
             continue
+        if path.name[len(case):].startswith((".run.", ".run-")):  # lock and queue files, not results
+            continue
         stat = path.stat()
         if before.get(path.name) != (stat.st_size, stat.st_mtime_ns):
             rows.append(_file_record(path, include_path=include_paths))
@@ -410,10 +412,14 @@ def _sweep_request(sweep: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError("angles_deg range needs start_deg, stop_deg and step_deg") from exc
         if step == 0 or (stop - start) / step < 0:
             raise ValueError("step_deg must move from start_deg toward stop_deg")
-        count = math.floor((stop - start) / step + 1e-6) + 1  # never beyond stop_deg
+        steps = (stop - start) / step
+        reaches_stop = abs(steps - round(steps)) <= 1e-9 * max(1.0, steps)  # rounding only
+        count = (round(steps) if reaches_stop else math.floor(steps)) + 1
         if count > _MAX_SWEEP_POINTS:
             raise ValueError(f"the sweep has {count} points; the limit is {_MAX_SWEEP_POINTS}")
         angles = [start + index * step for index in range(count)]
+        if reaches_stop:
+            angles[-1] = stop
     request["angles_deg"] = angles
     flux = request.get("flux_linkage")
     if isinstance(flux, list):

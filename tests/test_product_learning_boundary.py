@@ -19,7 +19,7 @@ def test_boundary_check_finds_a_listed_name_and_allows_cubit(monkeypatch, tmp_pa
     assert other_software_names("matched ExampleSolver_2d; Cubit, Radia and ELF") == ["examplesolver"]
     assert other_software_names("PyExampleSolver, MyExampleSolverRunner, examplesolver_io") == ["examplesolver"]
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "ExampleSolver_notes.md").write_text("empty", encoding="utf-8")
+    (tmp_path / "docs" / "ExampleSolver_plot.png").write_text("empty", encoding="utf-8")
     assert any("file name names other software" in issue for issue in policy_lint.run_policy_lint(tmp_path))
     (tmp_path / "docs" / "note.md").write_text("compared with ExampleSolver", encoding="utf-8")
     assert any("names other software 'examplesolver'" in issue for issue in policy_lint.run_policy_lint(tmp_path))

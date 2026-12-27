@@ -362,9 +362,9 @@ def test_a_failed_compilation_keeps_the_earlier_case(tmp_path: Path, monkeypatch
         (work / f"m.{suffix}").write_text("old", encoding="utf-8")
 
     def mesher(command, cwd, **kwargs):
-        assert not (work / "m.meg").exists()  # an old mesh cannot pass for a new one
+        assert (work / "m.meg").read_text(encoding="utf-8") == "old"  # untouched while compiling
         if compiles:
-            (work / "m.meg").write_text("new", encoding="utf-8")
+            (work / command[1]).with_suffix(".meg").write_text("new", encoding="utf-8")
         return python_client.subprocess.CompletedProcess(command, 0, b"", b"")
 
     monkeypatch.setattr(python_client.subprocess, "run", mesher)
@@ -372,6 +372,16 @@ def test_a_failed_compilation_keeps_the_earlier_case(tmp_path: Path, monkeypatch
     assert reply["ok"] is compiles
     texts = {p.name: p.read_text(encoding="utf-8") for p in work.iterdir()}
     if compiles:
-        assert texts["m.meg"] == "new" and texts["m.mai"].startswith("USE") and set(texts) == {"m.mei", "m.meg", "m.mai"}
+        assert texts["m.meg"] == "new" and texts["m.mai"].startswith("USE") and set(texts) == {"m.mei", "m.meg", "m.mai", "m.run.lock"}
     else:
         assert [texts[f"m.{s}"] for s in ("mei", "meg", "mai")] == ["old"] * 3 and "m.failed.mei" in texts
+
+
+def test_inputs_are_not_replaced_while_another_process_solves_the_case(tmp_path: Path) -> None:
+    from elf_mcp_server.product_runner import case_lock
+
+    (tmp_path / "m.mai").write_text("solving", encoding="utf-8")
+    with case_lock(tmp_path, "m"):
+        with pytest.raises(ValueError, match="another process"):
+            ElfClient().run_mai("other", tmp_path, "m")
+    assert (tmp_path / "m.mai").read_text(encoding="utf-8") == "solving"

@@ -164,7 +164,7 @@ def test_repeated_material_ids_are_refused_before_a_run() -> None:
             _sweep_request({**base, **change})
 
 
-@pytest.mark.parametrize(("stop", "step", "expected"), [(10, 6, [0, 6]), (1, 0.1, 11), (-9, -3, [0, -3, -6, -9]), (180, 1, 181)])
+@pytest.mark.parametrize(("stop", "step", "expected"), [(10, 6, [0, 6]), (9.999999, 10, [0]), (1, 0.1, 11), (-9, -3, [0, -3, -6, -9]), (180, 1, 181)])
 def test_angle_range_never_passes_its_end(stop, step, expected) -> None:
     from elf_mcp_server.product_runner import _sweep_request
 

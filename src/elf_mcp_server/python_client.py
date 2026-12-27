@@ -13,12 +13,13 @@ from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import struct
 import subprocess
 from typing import Any, Iterable, Mapping
 
-from .product_runner import check_product_case, discover_product, run_product_case
+from .product_runner import case_lock, check_product_case, discover_product, run_product_case
 
 
 def _mesh_summary(meg_path: Path) -> dict[str, Any] | None:
@@ -194,6 +195,7 @@ class ElfClient:
         solver: str | None = None,
         timeout_s: int | None = None,
         confirm_product_execution: bool = False,
+        case_locked: bool = False,
     ) -> ElfRunResult:
         """Execute an existing ``<case_name>.mai`` / ``.meg`` in ``work_dir``."""
         resolved_dir = Path(work_dir).resolve()
@@ -205,6 +207,7 @@ class ElfClient:
             product_home=self.product_home,
             timeout_seconds=self.timeout_s if timeout_s is None else timeout_s,
             confirm_product_execution=confirm_product_execution,
+            case_locked=case_locked,
         )
         outputs = tuple(
             item["name"]
@@ -252,8 +255,8 @@ class ElfClient:
     ) -> dict[str, Any]:
         """Write ``mei_text`` to ``<case_name>.mei`` and compile ``<case_name>.meg`` via ``mesh750.exe``.
 
-        An existing pair is replaced only when the compilation succeeds; otherwise it is put back
-        and the refused script stays as ``<case_name>.failed.mei``.
+        An existing pair is replaced only when the compilation succeeds; otherwise it is untouched
+        and the refused script is kept as ``<case_name>.failed.mei``.
         """
         resolved_dir = Path(work_dir).resolve()
         resolved_dir.mkdir(parents=True, exist_ok=True)
@@ -282,14 +285,12 @@ class ElfClient:
                 "error": f"IEmesh executable not found: {exe_path}",
             }
 
-        ok = False
-        kept = {path: path.with_name(path.name + ".previous") for path in (mei_path, meg_path) if path.is_file()}
-        for path, aside in kept.items():
-            os.replace(path, aside)
+        # compile under another name and swap the pair in at the end, so a failure touches nothing
+        trial = resolved_dir / f"{case_name}-{secrets.token_hex(4)}.mei"
         try:
-            mei_path.write_text(mei_text, encoding="utf-8")
+            trial.write_text(mei_text, encoding="utf-8")
             proc = subprocess.run(
-                [str(exe_path), mei_path.name],
+                [str(exe_path), trial.name],
                 cwd=str(resolved_dir),
                 capture_output=True,
                 timeout=self.timeout_s if timeout_s is None else timeout_s,
@@ -297,17 +298,16 @@ class ElfClient:
             )
             proc.stdout = _decode_console(proc.stdout)
             proc.stderr = _decode_console(proc.stderr)
-            ok = proc.returncode == 0 and meg_path.is_file()  # the old mesh was moved aside: this one is new
-        finally:
+            ok = proc.returncode == 0 and trial.with_suffix(".meg").is_file()
             if ok:
-                for aside in kept.values():
-                    aside.unlink()
+                with case_lock(resolved_dir, case_name, wait_s=1.0):
+                    for made, final in ((trial.with_suffix(".meg"), meg_path), (trial, mei_path)):
+                        os.replace(made, final)
             else:
-                meg_path.unlink(missing_ok=True)
-                if mei_path.is_file():
-                    os.replace(mei_path, resolved_dir / f"{case_name}.failed.mei")
-                for path, aside in kept.items():
-                    os.replace(aside, path)
+                os.replace(trial, resolved_dir / f"{case_name}.failed.mei")
+        finally:
+            for suffix in (".mei", ".meg", ".meo"):
+                trial.with_suffix(suffix).unlink(missing_ok=True)
         return {
             "ok": ok,
             "meg_path": meg_path if ok else None,
@@ -336,19 +336,21 @@ class ElfClient:
         """
         resolved_dir = Path(work_dir).resolve()
         resolved_dir.mkdir(parents=True, exist_ok=True)
-        (resolved_dir / f"{case_name}.mai").write_text(mai_text, encoding="utf-8", newline="\n")
-        if meg_path is not None:
-            src_meg = Path(meg_path).resolve(strict=True)
-            dst_meg = resolved_dir / f"{case_name}.meg"
-            if src_meg != dst_meg:
-                shutil.copy2(src_meg, dst_meg)
-        return self.run_case(
-            resolved_dir,
-            case_name,
-            solver=solver,
-            timeout_s=timeout_s,
-            confirm_product_execution=confirm_product_execution,
-        )
+        with case_lock(resolved_dir, case_name, wait_s=1.0):  # from the inputs to the end of the solve
+            (resolved_dir / f"{case_name}.mai").write_text(mai_text, encoding="utf-8", newline="\n")
+            if meg_path is not None:
+                src_meg = Path(meg_path).resolve(strict=True)
+                dst_meg = resolved_dir / f"{case_name}.meg"
+                if src_meg != dst_meg:
+                    shutil.copy2(src_meg, dst_meg)
+            return self.run_case(
+                resolved_dir,
+                case_name,
+                solver=solver,
+                timeout_s=timeout_s,
+                confirm_product_execution=confirm_product_execution,
+                case_locked=True,
+            )
 
     def sweep(
         self,

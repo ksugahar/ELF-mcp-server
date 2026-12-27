@@ -516,6 +516,9 @@ def run_policy_lint(root: Path | str | None = None) -> list[str]:
             continue
         candidates = [root_path] if root_path.is_file() else root_path.rglob("*")
         for path in candidates:
+            if path.is_file() and "__pycache__" not in path.parts:
+                rel = path.relative_to(repo).as_posix()
+                issues.extend(f"{rel}: file name names other software {name!r}" for name in other_software_names(rel))
             if path.is_file() and path.suffix.lower() in FORBIDDEN_PRODUCT_BINARY_SUFFIXES:
                 issues.append(
                     f"{path.relative_to(repo).as_posix()}: product/runtime binary is not allowed"
@@ -524,7 +527,6 @@ def run_policy_lint(root: Path | str | None = None) -> list[str]:
     for path in _iter_text_files(repo, CURATED_PATHS):
         rel = path.relative_to(repo).as_posix()
         text = _read_text(path)
-        issues.extend(f"{rel}: file name names other software {name!r}" for name in other_software_names(rel))
         for marker in PRIVATE_MARKERS:
             if marker in text:
                 issues.append(f"{rel}: contains private marker {marker!r}")

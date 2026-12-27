@@ -172,6 +172,7 @@ def write_case(case: dict[str, Any], directory: str | Path, case_name: str, *, c
     Returns the material ids, the sweep and the compile report. After a failed compilation an
     earlier case of the same name is left as it was.
     """
+    from .product_runner import case_lock
     from .python_client import ElfClient
 
     files = build_case_files(case, cores=cores)
@@ -179,5 +180,6 @@ def write_case(case: dict[str, Any], directory: str | Path, case_name: str, *, c
     work.mkdir(parents=True, exist_ok=True)
     result = ElfClient(product_home=product_home).compile_iemesh(files.mei, work, case_name)
     if result.get("ok"):
-        (work / f"{case_name}.mai").write_text(files.mai, encoding="utf-8")
+        with case_lock(work, case_name, wait_s=1.0):
+            (work / f"{case_name}.mai").write_text(files.mai, encoding="utf-8")
     return {"ok": bool(result.get("ok")), "mids": files.mids, "sweep": files.sweep, "compile": result}

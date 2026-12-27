@@ -95,6 +95,8 @@ from elf_mcp_server.case_writers import write_case
 from elf_mcp_server.product_runner import run_product_case
 
 built = write_case(example_case(), "runs/motor", "motor")      # mesh, deck and the matching sweep request
+if not built["ok"]:
+    raise SystemExit(built["compile"]["error"])
 sweep = {
     **built["sweep"],
     "angles_deg": {"start_deg": 0, "stop_deg": 6, "step_deg": 3},
@@ -102,7 +104,9 @@ sweep = {
     "speed_rpm": 3000,
 }
 reply = run_product_case("runs/motor", "motor", workflow="torque_sweep", sweep=sweep, confirm_product_execution=True)
-print(reply["status"], reply["torque_sweep"]["torque"])
+if not reply["ok"]:
+    raise SystemExit(f"{reply['status']}: {reply.get('stage')}")
+print(reply["torque_sweep"]["torque"])
 print(reply["torque_sweep"]["flux_linkage"], reply["torque_sweep"]["induced_voltage"])
 ```
 

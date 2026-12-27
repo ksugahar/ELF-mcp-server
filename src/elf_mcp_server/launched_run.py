@@ -182,8 +182,23 @@ def main(argv: list[str]) -> int:
     if not _RUN_ID.fullmatch(run_id):
         raise ValueError("invalid run_id")
     name = pending.name.removesuffix(".run.pending.json")
-    with case_lock(pending.parent, _normalize_case_name(name)):  # a job delivered twice waits, then finds its file gone
-        return _solve_request(pending, run_id)
+    case, locked = _normalize_case_name(name), False
+    try:
+        with case_lock(pending.parent, case):  # a job delivered twice waits, then finds its file gone
+            locked = True
+            return _solve_request(pending, run_id)
+    except OSError as exc:
+        if not locked and _pending_run_id(pending) == run_id and not _result_file(pending.parent, case, run_id).exists():
+            _publish(pending.parent, case, run_id, {
+                "status": "failed", "ok": False, "case_name": case, "error": f"{type(exc).__name__}: {exc}"})
+        raise
+
+
+def _publish(directory: Path, case: str, run_id: str, result: dict[str, Any]) -> None:
+    target = _result_file(directory, case, run_id)
+    part = target.with_suffix(".part")
+    part.write_text(json.dumps({**result, "run_id": run_id}), encoding="utf-8")
+    os.replace(part, target)
 
 
 def _solve_request(pending: Path, run_id: str) -> int:
@@ -205,9 +220,7 @@ def _solve_request(pending: Path, run_id: str) -> int:
         _require_submitted_inputs(result, request)  # replaced between the check and the solve
     except Exception as exc:  # the caller only sees the result file, so every failure must reach it
         result = {"status": "failed", "ok": False, "case_name": case, "error": f"{type(exc).__name__}: {exc}"}
-    part = target.with_suffix(".part")
-    part.write_text(json.dumps({**result, "run_id": run_id}), encoding="utf-8")
-    os.replace(part, target)
+    _publish(directory, case, run_id, result)
     _release(pending, run_id)
     print(result["status"])
     return 0 if result["ok"] else 1

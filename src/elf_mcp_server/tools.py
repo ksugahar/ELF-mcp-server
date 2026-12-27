@@ -77,7 +77,8 @@ def _answer(query: dict[str, Any]) -> Any:
             return [{"id": r.name, "title": r.title, "score": s} for s, r in search_recipes(text, top_k=top_k)]
         if source not in _SEARCH:
             raise ValueError(f"unknown source {source!r}")
-        return [{"id": row["path"], **row} if "path" in row else row for row in _SEARCH[source](text, top_k=top_k)]
+        key = "name" if source == "wiki" else "path"  # what read takes as id
+        return [{"id": row[key], **row} for row in _SEARCH[source](text, top_k=top_k)]
     if kind == "read":
         identifier, source = _required(query, "id"), str(query.get("source", "samples"))
         max_chars = bounded_int(query.get("max_chars", 30_000), name="max_chars", minimum=256, maximum=60_000)

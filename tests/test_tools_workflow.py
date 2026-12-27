@@ -93,3 +93,6 @@ def test_search_results_carry_the_id_that_read_expects() -> None:
 
     hit = elf_inspect([{"kind": "search", "query": "magnet", "top_k": 1}])["results"][0]["result"][0]
     assert elf_inspect([{"kind": "read", "id": hit["id"]}])["results"][0]["ok"]
+    for source in ("wiki", "help", "examples", "python"):
+        for hit in elf_inspect([{"kind": "search", "query": "magnet", "source": source}])["results"][0]["result"][:1]:
+            assert elf_inspect([{"kind": "read", "id": hit["id"], "source": source}])["results"][0]["ok"], source

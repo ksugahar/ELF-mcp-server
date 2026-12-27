@@ -349,3 +349,26 @@ def test_an_error_that_is_not_contention_ends_the_wait_for_the_lock(tmp_path, mo
     with pytest.raises(OSError, match="cannot lock C1.run.lock"):
         with product_runner.case_lock(tmp_path, "C1"):
             pass
+
+
+def test_a_job_that_cannot_lock_reports_a_failure(case, monkeypatch) -> None:
+    _launcher(monkeypatch, QUEUE_ONLY)
+    directory = Path(case["case_directory"])
+    run_id = elf_run_case(**case)["run_id"]
+
+    def no_lock(*args, **kwargs):
+        raise OSError(37, "cannot lock C1.run.lock: no locks available")
+
+    monkeypatch.setattr(lr, "case_lock", no_lock)
+    with pytest.raises(OSError):
+        _entry(directory, run_id)
+    done = elf_run_case(str(directory), "C1", run_id=run_id)
+    assert done["status"] == "failed" and "cannot lock" in done["error"]
+
+
+def test_queue_files_are_not_solver_output(tmp_path) -> None:
+    from elf_mcp_server.product_runner import _fresh_outputs
+
+    for name in ("C1.run.pending.json", "C1.run.pending.lock", f"C1.run-{'a' * 12}.json", "C1.mag"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    assert [row["name"] for row in _fresh_outputs(tmp_path, "C1", {}, include_paths=False)] == ["C1.mag"]
