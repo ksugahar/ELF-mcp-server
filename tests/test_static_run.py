@@ -249,10 +249,10 @@ def test_elfin_is_not_ready_for_static(tmp_path):
 def test_the_worker_accepts_the_checked_request(tmp_path, monkeypatch):
     """The parent normalizes the request, may add notes, and the worker checks it again."""
     _files(tmp_path, _bars(2, shift=5.0))
-    dll = tmp_path / "magh1600.dll"
-    dll.write_bytes(b"x")
-    monkeypatch.setattr(runner, "discover_product", lambda *a, **k: {
-        "status": "ready", "available": True, "solvers": {"MAGIC": {"available": True, "dll": {"path": str(dll)}}}})
+    home = tmp_path / "product"
+    (home / "bin").mkdir(parents=True)
+    for name in ("magh1600.dll", "elfh1300.dll"):
+        (home / "bin" / name).write_bytes(b"x")
 
     def fake(request, *args, **kwargs):
         checked = worker._validate_evaluate(request["evaluate"])
@@ -261,6 +261,6 @@ def test_the_worker_accepts_the_checked_request(tmp_path, monkeypatch):
                 "worker_result": {"ok": True, "calls": [], "static": worker._run_static(_LinearCoils(), checked, [])}}
 
     monkeypatch.setattr(runner, "_run_worker", fake)
-    reply = runner.run_product_case(str(tmp_path), "c", workflow="static", confirm_product_execution=True,
+    reply = runner.run_product_case(str(tmp_path), "c", workflow="static", product_home=str(home), confirm_product_execution=True,
                                     evaluate={"inductance": [{"mid": 2, "amp": 1}]})
     assert reply["ok"] and "2 separate current paths" in reply["static"]["notes"][0]
