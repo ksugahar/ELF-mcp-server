@@ -57,12 +57,7 @@ def _validate_sweep(raw: Any) -> dict[str, Any]:
     if component not in _TORQUE_INDEX:
         raise ValueError("torque_component must be x, y or z")
     currents = []
-    raw_currents = raw.get("currents") or []
-    if not isinstance(raw_currents, list) or len(raw_currents) > 16:
-        raise ValueError("currents must be a list of at most 16 entries")
-    for entry in raw_currents:
-        if not isinstance(entry, dict):
-            raise ValueError("each current must be an object")
+    for entry in _entries(raw, "currents", frozenset({"mid", "amp", "pole_pairs", "phase_deg", "offset_deg"})):
         pairs = entry.get("pole_pairs", 0)
         if isinstance(pairs, bool) or not isinstance(pairs, int) or not 0 <= pairs <= 64:
             raise ValueError("pole_pairs must be an integer from 0 to 64")
@@ -79,7 +74,7 @@ def _validate_sweep(raw: Any) -> dict[str, Any]:
     if len({entry["mid"] for entry in currents}) != len(currents):
         raise ValueError("currents names a material id twice; only the last current would apply")
     return {
-        "flux_linkage": _validate_flux(raw.get("flux_linkage") or []),
+        "flux_linkage": _validate_flux(raw),
         "rotor_mids": _int_list(raw.get("rotor_mids"), "rotor_mids", 8),
         "stress_mids": _int_list(raw.get("stress_mids"), "stress_mids", 16),
         "angles_deg": [_number(a, "angle", 3600.0) for a in angles_raw],
@@ -88,24 +83,38 @@ def _validate_sweep(raw: Any) -> dict[str, Any]:
     }
 
 
+def _entries(raw: dict[str, Any], key: str, allowed: frozenset[str]) -> list[dict[str, Any]]:
+    """An optional list of at most 16 objects with known keys only."""
+    value = raw.get(key)
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > 16:
+        raise ValueError(f"{key} must be a list of at most 16 entries")
+    for entry in value:
+        if not isinstance(entry, dict):
+            raise ValueError(f"each {key} entry must be an object")
+        unknown = sorted(map(str, set(entry) - allowed))
+        if unknown:
+            raise ValueError(f"{key} has unknown keys: {', '.join(unknown)}; it takes {', '.join(sorted(allowed))}")
+    return value
+
+
 def _nb3(value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 32:
         raise ValueError("nb3 must be an integer from 1 to 32")
     return value
 
 
-def _validate_flux(raw_flux: Any) -> list[dict[str, int]]:
+def _validate_flux(raw: dict[str, Any]) -> list[dict[str, int]]:
     flux = []
-    if not isinstance(raw_flux, list) or len(raw_flux) > 16:
-        raise ValueError("flux_linkage must be a list of at most 16 entries")
-    for entry in raw_flux:
-        if not isinstance(entry, dict):
-            raise ValueError("each flux_linkage entry must be an object")
+    for entry in _entries(raw, "flux_linkage", frozenset({"mid", "nb3", "source_mid"})):
         nb3 = _nb3(entry.get("nb3", 4))
         source = entry.get("source_mid", 0)
         if isinstance(source, bool) or not isinstance(source, int) or not 0 <= source <= 9999:
             raise ValueError("source_mid must be 0 (all sources) or a material id")
         flux.append({"mid": _int_list([entry.get("mid")], "flux_linkage.mid", 1)[0], "nb3": nb3, "source_mid": source})
+    if len({(e["mid"], e["source_mid"]) for e in flux}) != len(flux):
+        raise ValueError("flux_linkage names the same mid and source_mid twice; run it again to compare nb3")
     return flux
 
 
@@ -118,24 +127,26 @@ def _validate_evaluate(raw: Any) -> dict[str, Any]:
         raise ValueError(f"evaluate has unknown keys: {', '.join(sorted(map(str, unknown)))}")
     coils: dict[str, list[dict[str, Any]]] = {"currents": [], "inductance": []}
     for key, rows in coils.items():
-        entries = raw.get(key) or []
-        if not isinstance(entries, list) or len(entries) > 16:
-            raise ValueError(f"{key} must be a list of at most 16 entries")
-        for entry in entries:
-            if not isinstance(entry, dict) or "mid" not in entry or "amp" not in entry:
+        extra = {"nb3", "sections"} if key == "inductance" else set()
+        for entry in _entries(raw, key, frozenset({"mid", "amp"} | extra)):
+            if "mid" not in entry or "amp" not in entry:
                 raise ValueError(f"each {key} entry needs mid and amp")
             row = {"mid": _int_list([entry["mid"]], f"{key}.mid", 1)[0], "amp": _number(entry["amp"], "amp", 1e6)}
             if key == "inductance":
                 if row["amp"] == 0.0:
                     raise ValueError("inductance.amp must not be zero; it is the test current of the coil")
                 row["nb3"] = _nb3(entry.get("nb3", 4))
+                sections = entry.get("sections", 1)
+                if isinstance(sections, bool) or not isinstance(sections, int) or not 1 <= sections <= 10000:
+                    raise ValueError("sections must be an integer from 1 to 10000")
+                row["sections"] = sections
             rows.append(row)
         if len({row["mid"] for row in rows}) != len(rows):
             raise ValueError(f"{key} names a material id twice")
-    stress = raw.get("stress_mids") or []
+    stress = raw.get("stress_mids")
     checked = {
-        "stress_mids": _int_list(stress, "stress_mids", 16) if stress else [],
-        "flux_linkage": _validate_flux(raw.get("flux_linkage") or []),
+        "stress_mids": _int_list(stress, "stress_mids", 16) if stress not in (None, []) else [],
+        "flux_linkage": _validate_flux(raw),
         **coils,
     }
     if not (checked["stress_mids"] or checked["flux_linkage"] or checked["inductance"]):
@@ -251,9 +262,9 @@ def _run_static(dll: ctypes.CDLL, request: dict[str, Any], calls: list[str]) -> 
     names = _static_calls(request)
     _configure_sweep(dll, flux="GET_FLUM" in names, names=frozenset(names))
     result: dict[str, Any] = {"solves": 0}
+    for entry in request["currents"]:  # also the bias of the inductance solves
+        _set_current(dll, entry["mid"], entry["amp"])
     if request["stress_mids"] or request["flux_linkage"]:
-        for entry in request["currents"]:
-            _set_current(dll, entry["mid"], entry["amp"])
         dll.SOL_MOME()
         result["solves"] += 1
         surfaces = []
@@ -268,7 +279,7 @@ def _run_static(dll: ctypes.CDLL, request: dict[str, Any], calls: list[str]) -> 
         tests = []
         for excited in [None, *range(len(coils))]:
             for index, coil in enumerate(coils):
-                _set_current(dll, coil["mid"], coil["amp"] if index == excited else 0.0)
+                _set_current(dll, coil["mid"], coil["amp"] / coil["sections"] if index == excited else 0.0)
             dll.SOL_MOME()
             result["solves"] += 1
             tests.append([_linkage(dll, coil["mid"], coil["nb3"]) for coil in coils])

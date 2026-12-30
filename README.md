@@ -198,7 +198,9 @@ elf_run_case(
 ```
 
 The reply holds `static.force` (N, and N m about the origin) and `static.inductance` (matrix in H with
-the mutual terms; the flux of magnets is subtracted). `surface_check` warns when the surface is open,
+the mutual terms; the flux of magnets is subtracted). `currents` also biases the coils that are not listed
+under `inductance`. For a coil whose section is divided into equal parallel elements add `"sections": n`; a
+wrong number is refused. `elf_check_case` takes the same `evaluate` and checks it without running. `surface_check` warns when the surface is open,
 counted twice or facing inward. With nonlinear iron the inductance holds for the test current given.
 Move the surface a little away from the body and compare: a force that changes needs a finer mesh.
 

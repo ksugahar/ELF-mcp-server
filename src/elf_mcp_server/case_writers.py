@@ -1,7 +1,7 @@
 """Turn a neutral case description (``case_ir``) into ELF/MAGIC ``.mei`` and ``.mai`` text.
 
-Material ids are assigned in part order starting at 1; a ``closed_cylinder_surface`` takes three
-(side, top cap, bottom cap). The stress surface is written after ``SPACE`` as MAGIC expects.
+Material ids are assigned in part order starting at 1; also for a
+``closed_cylinder_surface``, whose end discs belong to it. The stress surface is written after ``SPACE`` as MAGIC expects.
 The ``.mai`` holds one ``SOL MOME`` step (TIME 0): rotor angles and currents of a sweep are set
 through ``elf_run_case(workflow="torque_sweep")`` using the ``sweep`` dictionary returned here.
 """
@@ -168,14 +168,10 @@ def write_case(case: dict[str, Any], directory: str | Path, case_name: str, *, c
     Returns the material ids, the sweep and the compile report. After a failed compilation an
     earlier case of the same name is left as it was.
     """
-    from .product_runner import case_lock
     from .python_client import ElfClient
 
     files = build_case_files(case, cores=cores)
     work = Path(directory)
     work.mkdir(parents=True, exist_ok=True)
-    result = ElfClient(product_home=product_home).compile_iemesh(files.mei, work, case_name)
-    if result.get("ok"):
-        with case_lock(work, case_name, wait_s=1.0):
-            (work / f"{case_name}.mai").write_text(files.mai, encoding="utf-8")
+    result = ElfClient(product_home=product_home).compile_iemesh(files.mei, work, case_name, mai_text=files.mai)
     return {"ok": bool(result.get("ok")), "mids": files.mids, "sweep": files.sweep, "compile": result}

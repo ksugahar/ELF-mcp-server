@@ -73,3 +73,36 @@ def test_words_and_ranking():
     rows = [("a", "magnetic gear", ""), ("b", "magnet", "")]
     assert [h.key for h in rank("magnet", rows)] == ["b"]
     assert rank("", rows) == [] and rank("nothing", rows) == []
+
+
+def test_electrostatic_goals_are_not_sent_to_the_magnetic_workflow():
+    for goal in ("electrostatic force", "静電場の吸引力", "capacitance"):
+        reply = _ask(kind="route", goal=goal)
+        assert "ELFIN" in reply["how_to_get"][0] and len(reply["how_to_get"]) == 1
+
+
+def test_everyday_english_aliases_reach_the_routes():
+    assert "wpt" in _ask(kind="route", goal="wireless charging")["sample_decks"][0]["family"]
+    assert "inductance" in _ask(kind="route", goal="ld/lq")["how_to_get"][0].lower()
+
+
+@pytest.mark.parametrize("goal", ["induction motor", "誘導モータ"])
+def test_device_picks_the_recipe_when_no_quantity_is_named(goal):
+    assert "`eddy_current_time_domain`" in _ask(kind="route", goal=goal)["plan"].split("Suggested")[0]
+
+
+@pytest.mark.parametrize("query", [
+    {"kind": "starter", "goal": None}, {"kind": "search", "query": ["a"]}, {"kind": "search", "query": "x " * 200},
+])
+def test_malformed_queries_are_errors(query):
+    assert elf_inspect([query])["results"][0]["ok"] is False
+
+
+def test_recipe_hits_say_what_is_missing():
+    hits = _ask(kind="search", source="recipes", query="cogging torque zebra")
+    assert hits and all("zebra" in hit["missing"] for hit in hits)
+
+
+@pytest.mark.parametrize("goal", ["induced voltage", "誘起電圧", "back EMF"])
+def test_induced_voltage_starter_is_magnetic(goal):
+    assert _ask(kind="starter", goal=goal)["kind"] == "motor"

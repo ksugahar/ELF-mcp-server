@@ -17,7 +17,7 @@ import secrets
 import shutil
 import struct
 import subprocess
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from .product_runner import case_lock, check_product_case, discover_product, run_product_case
 
@@ -252,11 +252,14 @@ class ElfClient:
         case_name: str = "case",
         *,
         timeout_s: int | None = None,
+        mai_text: str | None = None,
+        _solve: Callable[[], ElfRunResult] | None = None,
     ) -> dict[str, Any]:
         """Write ``mei_text`` to ``<case_name>.mei`` and compile ``<case_name>.meg`` via ``mesh750.exe``.
 
         An existing pair is replaced only when the compilation succeeds; otherwise it is untouched
-        and the refused script is kept as ``<case_name>.failed.mei``.
+        and the refused script is kept as ``<case_name>.failed.mei``. ``mai_text`` is installed as
+        ``<case_name>.mai`` together with the mesh, so no other process sees a mixed pair.
         """
         resolved_dir = Path(work_dir).resolve()
         resolved_dir.mkdir(parents=True, exist_ok=True)
@@ -287,8 +290,11 @@ class ElfClient:
 
         # compile under another name and swap the pair in at the end, so a failure touches nothing
         trial = resolved_dir / f"{case_name}-{secrets.token_hex(4)}.mei"
+        run = None
         try:
             trial.write_text(mei_text, encoding="utf-8")
+            if mai_text is not None:
+                trial.with_suffix(".mai").write_text(mai_text, encoding="utf-8", newline="\n")
             proc = subprocess.run(
                 [str(exe_path), trial.name],
                 cwd=str(resolved_dir),
@@ -303,10 +309,14 @@ class ElfClient:
                 with case_lock(resolved_dir, case_name, wait_s=1.0):
                     for made, final in ((trial.with_suffix(".meg"), meg_path), (trial, mei_path)):
                         os.replace(made, final)
+                    if mai_text is not None:
+                        os.replace(trial.with_suffix(".mai"), resolved_dir / f"{case_name}.mai")
+                    if _solve is not None:
+                        run = _solve()
             else:
                 os.replace(trial, resolved_dir / f"{case_name}.failed.mei")
         finally:
-            for suffix in (".mei", ".meg", ".meo"):
+            for suffix in (".mei", ".meg", ".meo", ".mai"):
                 trial.with_suffix(suffix).unlink(missing_ok=True)
         return {
             "ok": ok,
@@ -316,6 +326,7 @@ class ElfClient:
             "stdout": proc.stdout,
             "stderr": proc.stderr,
             "error": None if ok else f"mesh750.exe failed (returncode={proc.returncode})",
+            **({"run": run} if run is not None else {}),
         }
 
     def run_mai(
@@ -332,17 +343,24 @@ class ElfClient:
         """Write the .mai and copy the optional .meg into the work directory.
 
         These writes occur even when confirmation is false. Only solver execution
-        requires confirmation.
+        requires confirmation. A .meg that cannot be read leaves the case as it was.
         """
         resolved_dir = Path(work_dir).resolve()
         resolved_dir.mkdir(parents=True, exist_ok=True)
         with case_lock(resolved_dir, case_name, wait_s=1.0):  # from the inputs to the end of the solve
-            (resolved_dir / f"{case_name}.mai").write_text(mai_text, encoding="utf-8", newline="\n")
-            if meg_path is not None:
-                src_meg = Path(meg_path).resolve(strict=True)
+            trial = resolved_dir / f"{case_name}-{secrets.token_hex(4)}.mai"
+            try:
+                src_meg = None if meg_path is None else Path(meg_path).resolve(strict=True)
                 dst_meg = resolved_dir / f"{case_name}.meg"
-                if src_meg != dst_meg:
-                    shutil.copy2(src_meg, dst_meg)
+                if src_meg not in (None, dst_meg):
+                    shutil.copy2(src_meg, trial.with_suffix(".meg"))
+                trial.write_text(mai_text, encoding="utf-8", newline="\n")
+                if src_meg not in (None, dst_meg):
+                    os.replace(trial.with_suffix(".meg"), dst_meg)
+                os.replace(trial, resolved_dir / f"{case_name}.mai")
+            finally:
+                for suffix in (".mai", ".meg"):
+                    trial.with_suffix(suffix).unlink(missing_ok=True)
             return self.run_case(
                 resolved_dir,
                 case_name,
@@ -415,6 +433,10 @@ class ElfClient:
             work_dir,
             case_name=case_name,
             timeout_s=timeout_s,
+            mai_text=mai_text,
+            _solve=lambda: self.run_case(
+                Path(work_dir).resolve(), case_name, solver=solver, timeout_s=timeout_s,
+                confirm_product_execution=confirm_product_execution, case_locked=True),
         )
         if not mesh_res["ok"]:
             return ElfRunResult(
@@ -427,15 +449,7 @@ class ElfClient:
                 raw=mesh_res,
                 error=mesh_res["error"],
             )
-        return self.run_mai(
-            mai_text,
-            work_dir,
-            case_name=case_name,
-            meg_path=mesh_res["meg_path"],
-            solver=solver,
-            timeout_s=timeout_s,
-            confirm_product_execution=confirm_product_execution,
-        )
+        return mesh_res["run"]
 
     @staticmethod
     def mei_box(
@@ -690,7 +704,8 @@ def suggest_mei_mai_example(goal: str) -> dict[str, Any]:
         return _cored_coil("actuator", "Coil with an off-centre iron plunger",
                            "The plunger sits 10 mm off the coil centre. Workflow static with evaluate returns the "
                            "force on the plunger and the inductance of the coil.")
-    if re.search(r"(?a:\b(?:axial|motors?|rpm)\b)|アキシャル|モ[ー－]?タ|回転", text):
+    if re.search(r"(?a:\b(?:axial|motors?|generators?|rpm)\b)|アキシャル|モ[ー－]?タ|回転|発電機"
+                 r"|(?a:\binduced voltage|\bback[\s-]?emf)|誘起電圧|誘導起電力|逆起電力", text):
         from .case_ir import example_case
         from .case_writers import build_case_files
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .search_terms import rank
+from .search_terms import Hit, rank
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("HBUN/HBCU/HBRM for magnet recoil data", "HBCN for demagnetization step", "VEC1/VEC3 for vector magnets"),
         sol=("SOL MOME", "SOL FIEL"),
         outputs=("M3GB or M1PB field records", "MagFilter2 field CSV when tabular data is needed"),
-        examples=("elf_inspect (search, source examples)", "elf_inspect(kind=search, source=examples, query='HBRM MCO SOL FIEL')"),
+        examples=("elf_inspect (search, source samples)", "elf_inspect(queries=[{\"kind\": \"search\", \"source\": \"samples\", \"query\": \"HBRM MCO SOL FIEL\"}])"),
         checks=(
             "Place probes in air, away from material boundaries.",
             "Run a PM-only case before adding soft iron or coils.",
@@ -70,7 +70,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("COI1 for pickup turns and subdivisions", "AMP1 pickup current set to 0"),
         sol=("SOL MOME", "SOL FIXA", "FLUM <pickup_mid>"),
         outputs=("M1MF flux-linkage records in .mag", "Phi(theta) series for differentiation"),
-        examples=("elf_inspect(kind=search, source=examples, query='FLUM COI1 AMP1')", "elf_inspect (search, source examples)"),
+        examples=("elf_inspect(queries=[{\"kind\": \"search\", \"source\": \"samples\", \"query\": \"FLUM COI1 AMP1\"}])", "elf_inspect (search, source samples)"),
         checks=(
             "Confirm pickup orientation with a simple PM-only or current-only case.",
             "Sweep rotor angle and verify the expected sign changes.",
@@ -97,7 +97,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("COI1 on source and pickup material IDs", "AMP1 source nonzero", "AMP1 pickup set to 0"),
         sol=("SOL MOME", "SOL FIXA", "FLUM <pickup_mid> <nb3> <source_mid>"),
         outputs=("M1MF source-isolated flux linkage", "L or M from Phi / I"),
-        examples=("elf_inspect(kind=search, source=examples, query='COI1 AMP1 FLUM')",),
+        examples=("elf_inspect(queries=[{\"kind\": \"search\", \"source\": \"samples\", \"query\": \"COI1 AMP1 FLUM\"}])",),
         checks=(
             "Run paired positive and negative current cases.",
             "Keep source and pickup material IDs separate.",
@@ -124,7 +124,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("Stress-surface material ID in air", "No coil current required unless studying current-on force"),
         sol=("SOL MOME", "SOL FORT", "SELM ON <mid> <mid> 1"),
         outputs=(".mao TOTAL row: area flux Fx Fy Fz Tx Ty Tz"),
-        examples=("elf_inspect (search, source examples)", "elf_inspect(kind=guide, section=force_methods)"),
+        examples=("elf_inspect (search, source samples)", "elf_inspect(queries=[{\"kind\": \"guide\", \"section\": \"force_methods\"}])"),
         checks=(
             "Use a closed surface that fully encloses the target body.",
             "Keep the surface in air and away from material boundaries.",
@@ -151,7 +151,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("COI1 for phase windings", "AMP1 tables for three-phase current", "MOV1/ORI1 or model rotor rotation"),
         sol=("SOL MOME with TIME", "SOL FIXA at each step", "FLUM for each phase"),
         outputs=("M1MF phase flux records", "phase-current table", "dq-transformed flux"),
-        examples=("elf_inspect(kind=read, source=examples, id='magic/IPM/Motor1.mai')", "elf_inspect(kind=read, source=examples, id='magic/IPM/Motor2.mai')"),
+        examples=("elf_inspect(queries=[{\"kind\": \"read\", \"id\": \"application/motor/ipm_interior_pm_10/ipm001/ipm001.mai\"}])",),
         checks=(
             "Compare PM-only and current-on runs on the same geometry.",
             "Verify Ia+Ib+Ic balance before interpreting dq values.",
@@ -178,7 +178,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("HBUN/HBCU two-point linear B-H curve", "HBCN material assignment"),
         sol=("SOL MOME", "SOL FIEL", "optional SOL FORT"),
         outputs=("Air-gap field ratio", "field-map change", "force/torque change if FORT is used"),
-        examples=("elf_inspect(kind=search, source=examples, query='HBUN HBCU MMB')",),
+        examples=("elf_inspect(queries=[{\"kind\": \"search\", \"source\": \"samples\", \"query\": \"HBUN HBCU MMB\"}])",),
         checks=(
             "Keep observation points identical between PM-only and iron-on cases.",
             "Start with a monotone linear curve before nonlinear steel.",
@@ -205,7 +205,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("CMU1/CMU1I for complex permeability", "AMP1/AMP1I or VOL1/VOL1I", "OHM* when needed"),
         sol=("SOL MOMC", "FREQ", "SOL FIEL", "SOL FIXA"),
         outputs=("Complex field records", "complex M1MF flux linkage"),
-        examples=("elf_inspect(kind=guide, section=sinusoidal)", "elf_inspect (search, source examples)"),
+        examples=("elf_inspect(queries=[{\"kind\": \"guide\", \"section\": \"sinusoidal\"}])", "elf_inspect (search, source samples)"),
         checks=(
             "Use linear material data; nonlinear B-H is not available in MOMC.",
             "After MOMC, only FIEL and FIXA are available.",
@@ -232,7 +232,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("OHM2 for resistivity", "TIME-dependent excitation or motion", "STED for steady motion when applicable"),
         sol=("SOL MOME with TIME", "EMFM when induced current is requested", "SOL FIEL"),
         outputs=("field versus time", "induced current records when requested"),
-        examples=("elf_inspect (search, source examples)", "elf_inspect(kind=guide, section=sted)"),
+        examples=("elf_inspect (search, source samples)", "elf_inspect(queries=[{\"kind\": \"guide\", \"section\": \"sted\"}])"),
         checks=(
             "Start with a small number of time steps and inspect convergence.",
             "Check conductor thickness/mesh scale against diffusion depth.",
@@ -259,7 +259,7 @@ RECIPES: tuple[ElfRecipe, ...] = (
         pre=("Monotone B-H data", "Correct HBUN units", "HBCN assignments"),
         sol=("SOL MOME", "NONL negative Newton steps", "NONL positive final iterations", "DMEG"),
         outputs=(".mao iteration table", "material permeability updates", "field/force post-blocks after convergence"),
-        examples=("elf_inspect(kind=guide, section=convergence)", "elf_inspect(kind=guide, section=bh_curves)"),
+        examples=("elf_inspect(queries=[{\"kind\": \"guide\", \"section\": \"convergence\"}])", "elf_inspect(queries=[{\"kind\": \"guide\", \"section\": \"bh_curves\"}])"),
         checks=(
             "Check B-H data monotonicity before tuning NONL.",
             "Use simpler linear material to isolate geometry issues.",
@@ -301,9 +301,14 @@ def get_recipe(name: str) -> ElfRecipe | None:
 
 def search_recipes(query: str, top_k: int = 5, tag: str | None = None, solver: str | None = None) -> list[tuple[float, ElfRecipe]]:
     """Search recipes in English or Japanese; recipes with every word come first."""
+    return [(hit.score, recipe) for hit, recipe in rank_recipes(query, top_k, tag, solver)]
+
+
+def rank_recipes(query: str, top_k: int = 5, tag: str | None = None, solver: str | None = None) -> list[tuple[Hit, ElfRecipe]]:
+    """search_recipes with the words each recipe lacks."""
     recipes = {recipe.name: recipe for recipe in list_recipes(tag=tag, solver=solver)}
     if not query.strip():
-        return [(1, recipe) for recipe in recipes.values()][: max(1, min(top_k, 20))]
+        return [(Hit(name, 1.0, (), (), 0), recipe) for name, recipe in recipes.items()][: max(1, min(top_k, 20))]
     rows = [
         (
             recipe.name,
@@ -313,7 +318,7 @@ def search_recipes(query: str, top_k: int = 5, tag: str | None = None, solver: s
         )
         for recipe in recipes.values()
     ]
-    return [(hit.score, recipes[hit.key]) for hit in rank(query, rows)][: max(1, min(top_k, 20))]
+    return [(hit, recipes[hit.key]) for hit in rank(query, rows)][: max(1, min(top_k, 20))]
 
 
 def format_recipe_index(recipes: list[ElfRecipe]) -> str:
@@ -376,9 +381,12 @@ def format_search_results(results: list[tuple[int, ElfRecipe]], query: str) -> s
     return "\n".join(lines).rstrip()
 
 
-def plan_workflow(goal: str) -> str:
-    """Return a short workflow plan for a natural-language goal."""
+def plan_workflow(goal: str, preferred: str = "") -> str:
+    """Return a short workflow plan for a goal; ``preferred`` names a recipe that comes first."""
     matches = search_recipes(goal, top_k=4)
+    first = get_recipe(preferred) if preferred else None
+    if first:
+        matches = [(0.0, first), *(row for row in matches if row[1] is not first)]
     if not matches:
         return "No matching workflow recipe; use the guide sections and sample decks of this reply."
 

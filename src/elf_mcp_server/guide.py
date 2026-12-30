@@ -12,7 +12,7 @@ CORE = """\
 # ELF/MAGIC MCP guide
 
 ## How to work
-1. `elf_detect` - is the product installed here, and which version.
+1. `elf_detect` - is the product installed here, and which solvers are available.
 2. `elf_inspect` - guide sections, public sample decks, summaries and recipes.
 3. Write the `.mai` (and `.mei`) with your own file tools, in a work directory - or describe the
    case by physical intent (guide section `case_description`) and let `elf_build_mesh(case=...)`
@@ -55,7 +55,7 @@ A JSON object by physical intent; `elf_build_mesh(case=...)` turns it into `.mei
 Lengths are in `length_unit_m` (0.001 = mm), angles in degrees. Unknown keys are errors.
 
 - `materials`: name -> `{"kind": "linear", "mu_r"}` or `{"kind": "permanent_magnet", "br_T", "mu_r_recoil"}`.
-- `parts` (in order; material ids are assigned 1, 2, ...; a stress surface takes three):
+- `parts` (in order; material ids are assigned 1, 2, ...; one for each part):
   `name`, `role` (iron | magnet | coil | stress_surface), `material` (iron, magnet), `shape`,
   optional `pattern` {count, angle_deg} (rotational copy about z), `magnet_direction`
   (radial_out | radial_in), `phase` (A | B | C) and `turns` (coil).
@@ -128,16 +128,25 @@ _QUANTITIES = (
      "returns the matrix of the listed coils.", "inductance"),
     (("loss",), "Loss: no workflow returns it yet. Prepare the SOL MOMC deck here (guide section sinusoidal) and run it in "
      "the ELF product.", "sinusoidal"),
-    (("field", "electrostatic", "capacitor"), "Field: elf_run_case(workflow=\"mome_fiel\") evaluates SOL FIEL; summarize the "
-     ".mag with elf_read_results. Capacitance is not returned.", ""),
+    (("field",), "Field: elf_run_case(workflow=\"mome_fiel\") evaluates SOL FIEL; summarize the .mag with "
+     "elf_read_results.", ""),
+)
+
+
+_ELECTROSTATIC = (
+    "Electrostatic field: elf_run_case(solver=\"ELFIN\", workflow=\"mome_fiel\") evaluates SOL FIEL; summarize the .mag "
+    "with elf_read_results. Capacitance and electrostatic force are not returned; get them in the ELF product."
 )
 
 
 def plan_quantities(goal: str) -> dict[str, list[str]]:
     """How each quantity named in the goal is obtained with these tools, and the sections to read."""
     text = in_english(goal).lower()
-    named = [(answer, section) for terms, answer, section in _QUANTITIES
-             if any(re.search(rf"(?<![a-z]){term}", text) for term in terms)]
+    if re.search(r"electrostatic|elfin|capacit", text) and "motor" not in text:
+        named = [(_ELECTROSTATIC, "elfin")]
+    else:
+        named = [(answer, section) for terms, answer, section in _QUANTITIES
+                 if any(re.search(rf"(?<![a-z]){term}", text) for term in terms)]
     ids = [section for _, section in named if section] + [hit["path"] for hit in search_guide(goal, top_k=3)]
     return {"how_to_get": [answer for answer, _ in named], "guide_sections": list(dict.fromkeys(ids))[:4]}
 

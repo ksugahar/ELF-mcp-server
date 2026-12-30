@@ -274,6 +274,8 @@ def check_product_case(
         blocking_reasons.append("ELF product home not found")
     elif not solver_row.get("available"):
         blocking_reasons.append(f"{solver_name} solver DLL unavailable: {_SOLVER_DLLS[solver_name]}")
+    if workflow_name == "static" and solver_name != "MAGIC":
+        blocking_reasons.append("workflow static runs with solver MAGIC only")
     ready = not blocking_reasons
     response: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -497,6 +499,28 @@ def _sweep_summary(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def check_request(
+    case_directory: str, case_name: str, *, solver: str, workflow: str,
+    sweep: dict[str, Any] | None = None, evaluate: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Check a sweep or evaluate request against the .mai and .meg without running anything."""
+    directory = Path(os.path.expandvars(os.path.expanduser(case_directory))).resolve(strict=True)
+    case = _normalize_case_name(case_name)
+    try:
+        mai, meg = (_safe_case_file(directory, case, suffix) for suffix in (".mai", ".meg"))
+        static = workflow == "static"
+        request = static_run.request_static(evaluate, solver) if static else _sweep_request(sweep)
+        static_run.check_materials(mai, meg, request)
+    except ValueError as exc:
+        return {"status": "error", "error": str(exc)}
+    return {
+        "status": "ok",
+        **({"planned_ctypes_calls": static_run.planned_calls(request)} if static else {}),
+        **({"notes": request["notes"]} if request.get("notes") else {}),
+        **({"surface_check": static_run.check_surface(meg, request["stress_mids"])} if request["stress_mids"] else {}),
+    }
+
+
 def run_product_case(
     case_directory: str,
     case_name: str,
@@ -589,9 +613,10 @@ def run_product_case(
         if expected_inputs is not None and input_state(check) != expected_inputs:
             raise ValueError("the .mai or .meg changed after the run was submitted; submit it again")
         meg = directory / f"{case}.meg"
-        if static_request:
-            static_run.check_materials(directory / f"{case}.mai", meg, static_request)
-        stress_mids = (static_request or sweep_request or {}).get("stress_mids")
+        details = static_request or sweep_request
+        if details:
+            static_run.check_materials(directory / f"{case}.mai", meg, details)
+        stress_mids = (details or {}).get("stress_mids")
         surface = static_run.check_surface(meg, stress_mids) if stress_mids else None
         before = _snapshot_case(directory, case)
         request = {
@@ -604,7 +629,7 @@ def run_product_case(
         if sweep_request is not None:
             request["sweep"] = sweep_request
         if static_request is not None:
-            request["evaluate"] = static_request
+            request["evaluate"] = {key: value for key, value in static_request.items() if key != "notes"}
         stage = _run_worker(
             request,
             directory,

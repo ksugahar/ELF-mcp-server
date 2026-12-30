@@ -385,3 +385,40 @@ def test_inputs_are_not_replaced_while_another_process_solves_the_case(tmp_path:
         with pytest.raises(ValueError, match="another process"):
             ElfClient().run_mai("other", tmp_path, "m")
     assert (tmp_path / "m.mai").read_text(encoding="utf-8") == "solving"
+
+
+def test_mesh_deck_and_solve_share_one_lock(tmp_path: Path, monkeypatch) -> None:
+    from elf_mcp_server import python_client
+    from elf_mcp_server.product_runner import case_lock
+
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "mesh750.exe").write_bytes(b"")
+    monkeypatch.setattr(python_client, "discover_product", lambda *a, **k: {"product_home": str(tmp_path)})
+    monkeypatch.setattr(python_client, "_mesh_summary", lambda path: None)
+
+    def mesher(command, cwd, **kwargs):
+        (Path(cwd) / command[1]).with_suffix(".meg").write_text("new mesh", encoding="ascii")
+        return python_client.subprocess.CompletedProcess(command, 0, b"", b"")
+
+    seen = []
+
+    def solve(self, directory, name, **kwargs):
+        with pytest.raises(ValueError, match="another process"):
+            with case_lock(directory, name, wait_s=0):
+                pass
+        seen.append([(directory / f"{name}.{s}").read_text(encoding="utf-8") for s in ("mai", "meg")])
+        assert kwargs["case_locked"]
+        return "solved"
+
+    monkeypatch.setattr(python_client.subprocess, "run", mesher)
+    monkeypatch.setattr(ElfClient, "run_case", solve)
+    assert ElfClient().run_mei_and_mai("mesh script", "deck", tmp_path / "w", "c") == "solved"
+    assert seen == [["deck", "new mesh"]]
+    assert not list((tmp_path / "w").glob("c-*"))
+
+
+def test_a_missing_mesh_leaves_the_earlier_deck(tmp_path: Path) -> None:
+    (tmp_path / "c.mai").write_text("old", encoding="utf-8")
+    with pytest.raises(FileNotFoundError):
+        ElfClient().run_mai("new", tmp_path, "c", meg_path=tmp_path / "typo.meg")
+    assert (tmp_path / "c.mai").read_text(encoding="utf-8") == "old" and not list(tmp_path.glob("c-*"))

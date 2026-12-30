@@ -24,14 +24,15 @@ from .help_access import get_help_file, search_help
 from .launched_run import _directory, launcher_command, read_run, submit_run
 from .mcp_contract import apply_tool_contract, get_client_connection_state
 from .models import GateResponse
-from .product_runner import check_product_case, discover_product, run_product_case
+from .product_runner import check_request, check_product_case, discover_product, run_product_case
 from .python_access import get_python_file, search_python
 from .python_client import ElfClient, suggest_mei_mai_example
 from .python_facade import lint_mai_text, lint_pm_demag_step_contract
 from .python_facade_design import build_meg_generation_plan
 from .python_facade_results import parse_run_result_path, parse_run_result_payload
-from .recipes import format_recipe, get_recipe, plan_workflow, search_recipes
+from .recipes import format_recipe, get_recipe, plan_workflow, rank_recipes
 from .runtime import mcp
+from .search_terms import MAX_QUERY
 from .sample_decks_store import (
     get_family_validation,
     get_sample_deck,
@@ -61,10 +62,12 @@ _READ = {
 
 
 def _required(query: dict[str, Any], key: str) -> str:
-    value = str(query.get(key, "")).strip()
-    if not value:
-        raise ValueError(f"{query.get('kind')!r} query needs {key!r}")
-    return value
+    value = query.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{query.get('kind')!r} query needs {key!r} as text")
+    if len(value) > MAX_QUERY:
+        raise ValueError(f"{key!r} has {len(value)} characters; the limit is {MAX_QUERY}")
+    return value.strip()
 
 
 def _answer(query: dict[str, Any]) -> Any:
@@ -75,7 +78,8 @@ def _answer(query: dict[str, Any]) -> Any:
         text, source = _required(query, "query"), str(query.get("source", "samples"))
         top_k = bounded_int(query.get("top_k", 10), name="top_k", minimum=1, maximum=50)
         if source == "recipes":
-            return [{"id": r.name, "title": r.title, "score": s} for s, r in search_recipes(text, top_k=top_k)]
+            return [{"id": r.name, "title": r.title, "score": hit.score, "missing": list(hit.missing)}
+                    for hit, r in rank_recipes(text, top_k=top_k)]
         if source not in _SEARCH:
             raise ValueError(f"unknown source {source!r}")
         key = "name" if source == "wiki" else "path"  # what read takes as id
@@ -98,11 +102,10 @@ def _answer(query: dict[str, Any]) -> Any:
         return row
     if kind == "route":
         goal = _required(query, "goal")
-        return {
-            **plan_quantities(goal),
-            "plan": plan_workflow(goal),
-            "sample_decks": route_sample_decks(goal, limit=3),
-        }
+        quantities, decks = plan_quantities(goal), route_sample_decks(goal, limit=3)
+        # a named quantity picks the recipe; without one the kind of device does
+        device = "" if quantities["how_to_get"] or not decks else decks[0]["recipe"]
+        return {**quantities, "plan": plan_workflow(goal, device), "sample_decks": decks}
     if kind == "mesh_route":
         return build_meg_generation_plan(
             _required(query, "goal"),
@@ -178,6 +181,8 @@ def elf_check_case(
     requested_observables: list[str] | None = None,
     product_home: OptionalProductHome = "",
     include_paths: bool = False,
+    sweep: dict | None = None,
+    evaluate: dict | None = None,
 ) -> dict:
     """Check inputs before a run without executing anything.
 
@@ -186,6 +191,8 @@ def elf_check_case(
     stages; the .mai is linted against requested_observables, and the permanent
     magnet demagnetization step contract is checked when the deck uses it. With a local
     installation, every card is also checked against the cards its SOL block accepts.
+    With the sweep or evaluate request of the planned run, its material ids, cards, coil
+    sections and stress surface are checked against the files (request_check).
     """
     report: dict[str, Any] = {}
     text = mai_text
@@ -196,6 +203,9 @@ def elf_check_case(
             case_directory, case_name, solver=solver, workflow=workflow,
             product_home=product_home, include_paths=include_paths, collect_input_errors=True,
         )
+        if (workflow == "static" and evaluate is not None) or (workflow == "torque_sweep" and sweep is not None):
+            report["request_check"] = check_request(
+                case_directory, case_name, solver=solver, workflow=workflow, sweep=sweep, evaluate=evaluate)
         deck = _directory(case_directory) / f'{report["case"]["case_name"]}.mai'  # as check_product_case resolved them
         if not text and deck.is_file():
             text = deck.read_text(encoding="utf-8", errors="replace")[:1_000_000]
@@ -251,7 +261,8 @@ def elf_build_mesh(
 
     Direct writing (no product needed): give nodes {"<id>": [x, y, z]} and
     blocks [{"prefix": "MMB", "shape": "hex8", "connectivity": [[...]],
-    "group_id": 1}]. Shapes: line2 tri3 quad4 tet4 wedge6 hex8 pyramid5.
+    "group_id": 1}]. Shapes: line2 tri3 quad4 tet4 wedge6 hex8 pyramid5
+    (MAGIC 3-D solids such as MMB and MWL take hex8 and wedge6 only).
     dim: T (3-D), K (2-D, z=0), R (axisymmetric, y=0). Without work_dir only a
     summary is returned. MCL8T current flows node 1 -> node 5; coil_axes
     {"<MID>": [x, y, z]} or {"<MID>": {"circulate": {"axis": "+z", "center":
@@ -355,9 +366,12 @@ def elf_run_case(
 
     workflow="static" returns force and inductance at one position. evaluate holds any of
     stress_mids (closed MCM surface: force in N and torque about the origin in N m),
-    inductance [{mid, amp, nb3=4}] (matrix in H, one solve per coil at its test current amp
-    plus one at zero), flux_linkage [{mid, nb3=4, source_mid=0}], and optional currents
-    [{mid, amp}] for the force and the flux linkage (default: the AMP1 cards of the .mai).
+    inductance [{mid, amp, nb3=4, sections=1}] (matrix in H, one solve per coil at its test
+    current amp plus one at zero), flux_linkage [{mid, nb3=4, source_mid=0}], and optional currents
+    [{mid, amp}] (default: the AMP1 cards of the .mai) for the force, the flux linkage and as the
+    bias of coils not listed in inductance. sections is the number of equal parallel elements
+    across the coil section; amp is then the winding current (a wrong number is refused).
+    It needs a 3-D mesh and one SOL MOME step at TIME 0.
     Coils need COI1 and AMP1 cards. AA(CYLSUR,...) alone is a closed surface; surface_check in
     the reply warns when a surface is open, counted twice or facing inward.
 

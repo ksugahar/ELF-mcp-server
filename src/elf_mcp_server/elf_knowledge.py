@@ -255,7 +255,7 @@ Only `SOL BEAM` (trajectory computation).
 | `FREQ` | Frequency [Hz] (MOMC only) | `FREQ 0 1000` |
 
 For observed `EIEM n` behavior in static `SOL MOME` with `MMB8T`,
-see the EIEM section of `elf_inspect(kind=guide, section=magic)`. Preserve the distinction between
+see the EIEM section of `elf_inspect(queries=[{"kind": "guide", "section": "magic"}])`. Preserve the distinction between
 an omitted line and an explicit `EIEM 0` when reproducing a deck.
 
 ### NONL Convergence Strategy
@@ -1416,12 +1416,12 @@ comfortably in air, away from magnet/iron boundaries.
 
 ## Useful Starting Points
 
-- `elf_inspect(kind=guide, section=ipm_motor)`: vendor IPM Ld/Lq workflow and example files.
-- `elf_inspect(kind=guide, section=force_methods)`: FORC/FORT/FIXB comparison.
-- `elf_inspect(kind=guide, section=anisotropy)`: lamination and anisotropic material setup.
-- `elf_inspect(kind=guide, section=sted)`: steady-state eddy-current motion.
-- `elf_inspect(kind=search, source=examples, query="MT06")`: IPM cogging-torque tutorial files.
-- `elf_inspect(kind=search, source=examples, query="Motor1")`: IPM Ld/Lq example files.
+- `elf_inspect(queries=[{"kind": "guide", "section": "ipm_motor"}])`: vendor IPM Ld/Lq workflow and example files.
+- `elf_inspect(queries=[{"kind": "guide", "section": "force_methods"}])`: FORC/FORT/FIXB comparison.
+- `elf_inspect(queries=[{"kind": "guide", "section": "anisotropy"}])`: lamination and anisotropic material setup.
+- `elf_inspect(queries=[{"kind": "guide", "section": "sted"}])`: steady-state eddy-current motion.
+- `elf_inspect(queries=[{"kind": "search", "source": "samples", "query": "interior magnet motor"}])`: public IPM decks (the product's own
+  tutorial files such as `Motor1` are in its installation, not in this package).
 """
 
 # ============================================================
@@ -1891,11 +1891,8 @@ EXAMPLES_CATALOG = """\
 
 Located in `C:\\ELF600\\examples\\`.
 
-Use `elf_inspect (search, source examples)` for compact cards over 100 example
-analyses. Each card summarizes paired `.mai`/`.mei`/`.model` files, detected
-SOL blocks, element families, feature tags (for example `flux-linkage`,
-`maxwell-force`, `eddy-current`, `sinusoidal-ac`, `motor`), and a reuse hint.
-Then call `elf_inspect(kind=read, source=examples, id=path)` for the raw template.
+These files belong to the product installation; open them there. This package ships its own public decks instead:
+`elf_inspect(queries=[{"kind": "search", "source": "samples", "query": "transformer"}])`, then `"kind": "read"` with an id.
 
 ## beam/ -- Charged Particle Beam Tracking
 | Example | Description |
@@ -2111,7 +2108,7 @@ pnputil /scan-devices
 ```
 
 ## See also
-- `elf_inspect(kind=guide, section=tools)` for the ELF application tools.
+- `elf_inspect(queries=[{"kind": "guide", "section": "tools"}])` for the ELF application tools.
 - The Sentinel run-time (HASP driver) is installed together with ELF by the ELF
   setup package; it is not shipped as a standalone installer.
 """
@@ -2357,10 +2354,10 @@ has only been run with MAGIC; check an ELFIN force against a known case before u
   `read_meg` returns the same structure for a round-trip check.
 
 ## See also
-- `elf_inspect(kind=guide, section=magic)` — MAGIC solver details, .mai keywords, element types
-- `elf_inspect(kind=guide, section=elfin)` — ELFIN solver, D-E curves
-- `elf_inspect(kind=guide, section=examples)` — Example models (MBCL magnetostatic, ABCL/BBCL transient)
-- `elf_inspect(kind=guide, section=bh_curves)` — B-H table format and extrapolation rules
+- `elf_inspect(queries=[{"kind": "guide", "section": "magic"}])` — MAGIC solver details, .mai keywords, element types
+- `elf_inspect(queries=[{"kind": "guide", "section": "elfin"}])` — ELFIN solver, D-E curves
+- `elf_inspect(queries=[{"kind": "guide", "section": "examples"}])` — Example models (MBCL magnetostatic, ABCL/BBCL transient)
+- `elf_inspect(queries=[{"kind": "guide", "section": "bh_curves"}])` — B-H table format and extrapolation rules
 """
 
 

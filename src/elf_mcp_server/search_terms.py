@@ -94,6 +94,7 @@ _SYNONYMS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("ライセンス", "ドングル"), ("licens", "dongle")),
     (("エラー", "警告"), ("error", "warning")),
 )
+MAX_QUERY = 300
 _STOP = frozenset("""a an and are at be by calculate calculation can compute computing deck do evaluate example find
 for from get goal how i in is it like me my need of on or please sample show simulate simulation the to using
 want we what with would analyse analyze analysis""".split())
@@ -113,6 +114,8 @@ class Word:
 
 def query_words(query: str) -> list[Word]:
     """Split a query into words, longest known phrase first; Japanese needs no spaces."""
+    if len(query) > MAX_QUERY:
+        raise ValueError(f"the query has {len(query)} characters; the limit is {MAX_QUERY}")
     rest, words = " ".join(query.lower().split()), []
     for phrase, terms in _LOOKUP:
         pattern = rf"(?<![a-z0-9-]){re.escape(phrase)}(?![a-z0-9-])" if phrase.isascii() else re.escape(phrase)
@@ -135,8 +138,9 @@ def _forms(token: str) -> tuple[str, ...]:
 
 
 def in_english(text: str) -> str:
-    """The text followed by the English terms of its Japanese words, for keyword rules."""
-    added = [term for word in query_words(text) if not word.text.isascii() for term in word.terms]
+    """The text followed by the corpus terms of its Japanese words and everyday aliases, for keyword rules."""
+    known = {word for word, _ in _LOOKUP}
+    added = [term for word in query_words(text) if word.text in known and word.text not in word.terms for term in word.terms]
     return " ".join([text, *added])
 
 
